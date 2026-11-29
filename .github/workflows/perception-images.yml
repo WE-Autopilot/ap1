@@ -1,5 +1,5 @@
-# Builds the perception images (CPU and GPU), runs their deploy tests, and on main
-# pushes them to ghcr.io/we-autopilot/ap1/perception. See docker/README.md.
+# Builds the perception images (CPU and GPU), runs their unit and deploy tests,
+# and on main pushes them to ghcr.io/we-autopilot/ap1/perception. See docker/README.md.
 name: Perception images
 
 on:
@@ -79,6 +79,15 @@ jobs:
           files: docker/docker-bake.hcl
           targets: perception-${{ matrix.variant }}
           load: true
+
+      # Unit tests aren't installed in the image (setup.py ships only test/deploy),
+      # so they're mounted from the checkout. Read-only mount, hence no pytest cache.
+      - name: Unit tests
+        run: |
+          docker run --rm \
+            -v "$PWD/src/perception/test:/opt/ap1/unit-tests:ro" \
+            "$IMAGE:${{ matrix.variant }}" \
+            pytest -p no:cacheprovider /opt/ap1/unit-tests --ignore=/opt/ap1/unit-tests/deploy
 
       # Hosted runners have no GPU: the GPU image runs inference on CPU here, but
       # the tests still check its onnxruntime has CUDA support.
