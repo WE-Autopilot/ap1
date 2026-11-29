@@ -82,12 +82,16 @@ jobs:
 
       # Unit tests aren't installed in the image (setup.py ships only test/deploy),
       # so they're mounted from the checkout. Read-only mount, hence no pytest cache.
+      # The launch_testing plugins are off because launch_testing 3.4.13's pytest
+      # hook disables --ignore (ros2/launch#1047); drop the two -p flags once the
+      # image has a newer launch_testing. The unit tests don't use these plugins.
       - name: Unit tests
         run: |
           docker run --rm \
             -v "$PWD/src/perception/test:/opt/ap1/unit-tests:ro" \
             "$IMAGE:${{ matrix.variant }}" \
-            pytest -p no:cacheprovider /opt/ap1/unit-tests --ignore=/opt/ap1/unit-tests/deploy
+            pytest -p no:cacheprovider -p no:launch_testing -p no:launch_ros \
+              /opt/ap1/unit-tests --ignore=/opt/ap1/unit-tests/deploy
 
       # Hosted runners have no GPU: the GPU image runs inference on CPU here, but
       # the tests still check its onnxruntime has CUDA support.

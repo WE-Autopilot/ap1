@@ -185,8 +185,12 @@ The unit tests against a deploy image, as CI runs them (from the repo root):
 
 ```bash
 docker compose run --rm -v "$PWD/src/perception/test:/opt/ap1/unit-tests:ro" perception-cpu \
-  pytest -p no:cacheprovider /opt/ap1/unit-tests --ignore=/opt/ap1/unit-tests/deploy
+  pytest -p no:cacheprovider -p no:launch_testing -p no:launch_ros \
+    /opt/ap1/unit-tests --ignore=/opt/ap1/unit-tests/deploy
 ```
+
+The `-p no:launch_*` flags work around launch_testing 3.4.13, whose pytest
+plugin disables `--ignore` ([ros2/launch#1047](https://github.com/ros2/launch/issues/1047)).
 
 Use `docker compose run`, not `exec`: `exec` skips the image's entrypoint, so ROS
 isn't sourced. The same commands work in the all-modules containers
