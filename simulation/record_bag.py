@@ -17,7 +17,7 @@ Settings come from config/recording.yaml; each has a flag that overrides it.
     python3 simulation/record_bag.py --short                      # smallest closed loop
     python3 simulation/record_bag.py --host my-pc --filter
 
-See simulation/README.md ("Recording a raw bag").
+See simulation/recorder/README.md ("Recording a raw bag").
 """
 import argparse
 import math
@@ -26,13 +26,14 @@ import queue
 import subprocess
 import sys
 
-from bag_writer import BagWriter, bag_base
-from carla_frames import connect, open_world
-from carla_sensors import (DEFAULT_MOUNTS, IMU_ATTRIBUTES, attach_sensor, lidar_attributes,
-                           load_configs)
-from route import RouteFollower, length, map_edges, nearest_edge, plan_route, vehicle_geometry
-from sensor_config import (CONFIG_DIR, DEFAULT_IMUS, DEFAULT_LIDARS, ConfigError, INT, NUM, STR,
-                           check_keys, load, require)
+from common.sensor_config import (CONFIG_DIR, DEFAULT_IMUS, DEFAULT_LIDARS, ConfigError, INT, NUM,
+                                  STR, check_keys, load, require)
+from recorder.bag_writer import BagWriter, bag_base
+from recorder.carla_connection import connect, open_world
+from recorder.carla_sensors import (DEFAULT_MOUNTS, IMU_ATTRIBUTES, attach_sensor,
+                                    lidar_attributes, load_configs)
+from recorder.route import (RouteFollower, length, map_edges, nearest_edge, plan_route,
+                            vehicle_geometry)
 
 DEFAULT_RECORDING = os.path.join(CONFIG_DIR, 'recording.yaml')
 RECORDING_KEYS = {

@@ -1,7 +1,7 @@
 """
 Loads and checks the YAML configs that record_bag.py and filter_bag.py share,
 and reads the beam layout and range limits out of a lidar config. Needs only
-numpy and PyYAML. simulation/README.md documents the config format.
+numpy and PyYAML. simulation/config/README.md documents the config format.
 """
 import math
 import os
@@ -9,7 +9,7 @@ import os
 import numpy as np
 import yaml
 
-CONFIG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'config')
+CONFIG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config')
 DEFAULT_LIDARS = [os.path.join(CONFIG_DIR, 'airy_lite.yaml')]
 DEFAULT_IMUS = [os.path.join(CONFIG_DIR, 'cv7_ahrs.yaml')]
 

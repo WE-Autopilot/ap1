@@ -156,7 +156,7 @@ To test it on the LIO-SAM paper's Walking dataset:
 Start CARLA 0.9.16, then run:
 
 ```bash
-scripts/map_carla.sh Town02 --short
+scripts/map_carla.sh --map Town01 --short
 ```
 
 See `src/mapping/README.md` for details.

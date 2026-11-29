@@ -1,6 +1,15 @@
 # Scripts
 
-This is for scripts.
+## Mapping
+
+| Script | Does |
+|---|---|
+| `map_carla.sh` | One command for a CARLA map: checks the setup, records and filters a drive (or takes `--bag`), runs LIO-SAM, prints a summary. See [src/mapping/README.md](../src/mapping/README.md) |
+| `run_lio_sam.py` | Runs LIO-SAM on one bag and saves the map and trajectories ([below](#bag-replay-and-map-save-script)). `map_carla.sh` calls it |
+| `summarize_run.py` | Prints keyframes, path lengths and map sizes for a run's `results/` folder. `map_carla.sh` calls it |
+| `lib/preflight.sh` | Shared checks to `source` before anything slow: `source_ros`, `require_pkg`, `require_python_module`, `warn_low_disk`, `stop_leftovers`, `wait_for_exit` |
+
+## Other
 
 `perception_setup.sh` is for getting perceptions dependencies in order. If on a fresh machine run it. Must be ubuntu.
 

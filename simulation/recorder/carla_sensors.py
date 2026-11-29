@@ -13,9 +13,9 @@ import os
 import numpy as np
 import yaml
 
-from carla_frames import carla_mount
-from sensor_config import (CONFIG_DIR, ConfigError, beam_elevations, check_imu_config,
-                           check_lidar_config, load, ring_max_range)
+from common.carla_frames import carla_mount
+from common.sensor_config import (CONFIG_DIR, ConfigError, beam_elevations, check_imu_config,
+                                  check_lidar_config, load, ring_max_range)
 
 DEFAULT_MOUNTS = os.path.join(CONFIG_DIR, 'mounts.yaml')
 

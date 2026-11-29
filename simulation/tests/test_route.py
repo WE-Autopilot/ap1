@@ -5,7 +5,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from route import Edge, RouteFollower, length, map_edges, nearest_edge, plan_route, vehicle_geometry
+from recorder.route import (Edge, RouteFollower, length, map_edges, nearest_edge, plan_route,
+                            vehicle_geometry)
 
 
 def line(a, b, step=1.0):

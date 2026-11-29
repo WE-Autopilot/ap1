@@ -4,8 +4,8 @@ from datetime import date
 
 import numpy as np
 
-from carla_frames import (MAP_FRAME, ODOM_TOPIC, VEHICLE_FRAME, body_rate, ns_to_stamp,
-                          quat_from_rpy, ros_pose, rot_matrix, topic_metadata)
+from common.carla_frames import (MAP_FRAME, ODOM_TOPIC, VEHICLE_FRAME, body_rate, ns_to_stamp,
+                                 quat_from_rpy, ros_pose, rot_matrix, topic_metadata)
 
 
 def bag_base(map_name, lidar_path, lidar_cfg, imu_path, imu_cfg, short=False):
