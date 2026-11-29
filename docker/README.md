@@ -157,8 +157,12 @@ the exact image that runs on the car:
   ROS, and checks the `Detection2DArray` on `ap1/perception/objects_2d`
   (class, frame, stamp, pixel box; empty when nothing is detected). The photo is downloaded to a temporary folder and deleted once
   loaded, so this test needs internet.
+- `test_launch_defaults.py`: the image supports the `device` each launch file
+  defaults to (e.g. TensorRT is installed if a launch file defaults to
+  `tensorrt`).
 
-The other tests in `test/` are unit tests that only run in dev containers.
+The other tests in `test/` are unit tests. They aren't installed in the image;
+CI mounts them from the checkout and runs them in both deploy images.
 
 The tests launch their own nodes in a ROS domain no other test run uses, so
 they never talk to running containers or to a teammate's nodes. They run on
@@ -176,6 +180,17 @@ Against a deploy image, through the deploy service so the model is mounted:
 ```bash
 docker compose run --rm perception-cpu pytest /opt/ap1/share/ap1_perception/test/deploy
 ```
+
+The unit tests against a deploy image, as CI runs them (from the repo root):
+
+```bash
+docker compose run --rm -v "$PWD/src/perception/test:/opt/ap1/unit-tests:ro" perception-cpu \
+  pytest -p no:cacheprovider -p no:launch_testing -p no:launch_ros \
+    /opt/ap1/unit-tests --ignore=/opt/ap1/unit-tests/deploy
+```
+
+The `-p no:launch_*` flags work around launch_testing 3.4.13, whose pytest
+plugin disables `--ignore` ([ros2/launch#1047](https://github.com/ros2/launch/issues/1047)).
 
 Use `docker compose run`, not `exec`: `exec` skips the image's entrypoint, so ROS
 isn't sourced. The same commands work in the all-modules containers
