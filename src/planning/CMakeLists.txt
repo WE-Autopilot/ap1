@@ -23,12 +23,12 @@ add_executable(planner_node
   src/math_utils.cpp
   src/planner_node.cpp
   src/waypoint_utils.cpp
-  util/osm_parser.cpp
+  src/util/osm_parser.cpp
 )
 
 target_include_directories(planner_node PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/util>
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/util>
   $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
 target_compile_features(planner_node PUBLIC cxx_std_17)  # Require C99 and C++17
 ament_target_dependencies(
@@ -60,11 +60,11 @@ if(BUILD_TESTING)
 
   ament_add_gtest(test_osm_parser
     test/test_osm_parser.cpp
-    util/osm_parser.cpp
+    src/util/osm_parser.cpp
   )
   target_compile_features(test_osm_parser PRIVATE cxx_std_17)
   target_include_directories(test_osm_parser PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/util
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/util
   )
   target_link_libraries(test_osm_parser
     tinyxml2::tinyxml2

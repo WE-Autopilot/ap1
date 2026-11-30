@@ -2,9 +2,9 @@
 #include <string>
 #include "osm_parser.hpp"
 
-using planning::util::getWayCoordinates;
-using planning::util::getWaysByType;
-using planning::util::parseOSM;
+using ap1::planning::util::getWayCoordinates;
+using ap1::planning::util::getWayIndicesByType;
+using ap1::planning::util::parseOSM;
 
 class OsmParserTest : public ::testing::Test
 {
@@ -33,8 +33,10 @@ TEST_F(OsmParserTest, LoadsCountsCorrectly)
 TEST_F(OsmParserTest, ResolvesWayCoordinatesInOrder)
 {
   auto map = parseOSM(sample_path_);
-  auto coords = getWayCoordinates(map, "100");
+  ASSERT_FALSE(map.ways.empty());
+  EXPECT_EQ(map.ways[0].id, 100);
 
+  auto coords = getWayCoordinates(map, map.ways[0]);
   ASSERT_EQ(coords.size(), 2u);
   EXPECT_DOUBLE_EQ(coords[0].lat, 43.0096);
   EXPECT_DOUBLE_EQ(coords[0].lon, -81.2737);
@@ -46,29 +48,33 @@ TEST_F(OsmParserTest, ExtractsLaneletsAndResolvesMembers)
 {
   auto map = parseOSM(sample_path_);
 
-  ASSERT_EQ(map.lanelets.size(), 1u);
-  EXPECT_EQ(map.lanelets[0].id, "200");
-  EXPECT_EQ(map.lanelets[0].tags.at("subtype"), "road");
-  ASSERT_EQ(map.lanelets[0].members.size(), 3u);
+  ASSERT_EQ(map.lanelet_indices.size(), 1u);
+  const auto & lanelet = map.relations[map.lanelet_indices[0]];
+  EXPECT_EQ(lanelet.id, 200);
+  EXPECT_EQ(lanelet.tags.at("subtype"), "road");
+  ASSERT_EQ(lanelet.members.size(), 3u);
 
-  const auto & centerline = map.lanelets[0].members[2];
+  const auto & centerline = lanelet.members[2];
   EXPECT_EQ(centerline.role, "centerline");
-  ASSERT_EQ(centerline.coordinates.size(), 2u);
-  EXPECT_DOUBLE_EQ(centerline.coordinates[0].lon, -81.27365);
+  ASSERT_TRUE(centerline.way_index.has_value());
+
+  auto coords = getWayCoordinates(map, map.ways[*centerline.way_index]);
+  ASSERT_EQ(coords.size(), 2u);
+  EXPECT_DOUBLE_EQ(coords[0].lon, -81.27365);
 }
 
 TEST_F(OsmParserTest, FiltersWaysByFeatureType)
 {
   auto map = parseOSM(sample_path_);
 
-  auto curbstones = getWaysByType(map, "curbstone");
+  auto curbstones = getWayIndicesByType(map, "curbstone");
   ASSERT_EQ(curbstones.size(), 1u);
-  EXPECT_EQ(curbstones[0].id, "101");
+  EXPECT_EQ(map.ways[curbstones[0]].id, 101);
 
-  auto stop_lines = getWaysByType(map, "stop_line");
+  auto stop_lines = getWayIndicesByType(map, "stop_line");
   ASSERT_EQ(stop_lines.size(), 1u);
-  EXPECT_EQ(stop_lines[0].id, "103");
+  EXPECT_EQ(map.ways[stop_lines[0]].id, 103);
 
-  auto road_borders = getWaysByType(map, "road_border");
+  auto road_borders = getWayIndicesByType(map, "road_border");
   EXPECT_TRUE(road_borders.empty());
 }
