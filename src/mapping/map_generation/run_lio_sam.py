@@ -1,7 +1,19 @@
 #!/usr/bin/env python3
 
 """
-run_lio_sam.py
+run_lio_sam.py · Run ONE bag through LIO-SAM and save the map and trajectories.
+
+  Run:        src/mapping/map_generation/run_lio_sam.py --bag <path> --params <yaml> --output <dir> [options]
+  Input:      a rosbag2 folder with LiDAR + IMU, a LIO-SAM params file,
+              optionally a mounts YAML (--mounts) and ground truth (--ground-truth)
+  Output:     <output>/ map/*.pcd, lio_sam_trajectory.tum, lio_sam_optimized_trajectory.tum,
+              ground_truth_trajectory.tum (with --ground-truth), lio_sam.log
+  Calls:      ros2 launch <pkg> <launch file> (LIO-SAM), ros2 bag play, the /lio_sam/save_map service
+  Called by:  you; map_bag.py (which picks the params, mounts and ground truth for you)
+  Needs:      ROS 2 Jazzy + the workspace (LIO-SAM built)
+
+Details below. Usually you want map_bag.py instead: it wraps this with checks,
+a run folder and a summary.
 
 Unified entry point for running ROS 2 bags through LIO-SAM.
 
@@ -20,10 +32,10 @@ Features:
 - Cleans up launched processes and ROS 2 nodes after execution.
 
 Usage:
-python3 scripts/run_lio_sam.py --help
+python3 src/mapping/map_generation/run_lio_sam.py --help
 
 Example:
-python3 scripts/run_lio_sam.py \
+python3 src/mapping/map_generation/run_lio_sam.py \
     --bag <path>/paper_dataset \
     --params /config/params.yaml \
     --rate 0.5 \
@@ -31,8 +43,9 @@ python3 scripts/run_lio_sam.py \
 Note: Example #1 uses the stock run.launch.py from LIOSAM.
 While Example #2 uses the carla bag dedicated launch script.
 
-Example #2 (for CARLA filtered bags):
-python3 scripts/run_lio_sam.py \
+Example #2 (for CARLA filtered bags; add --mounts <yaml> to publish the sensor
+mounts from a file instead of the bag's /tf_static):
+python3 src/mapping/map_generation/run_lio_sam.py \
     --bag <path>/<bag>_filtered \
     --params src/mapping/config/lio_sam_carla.yaml \
     --launch-pkg ap1_mapping \
@@ -81,8 +94,8 @@ qos = QoSProfile(
 
 ROS_SETUP = Path("/opt/ros/jazzy/setup.bash")
 
-# AP1 workspace
-AP1_WORKSPACE = Path(__file__).resolve().parents[1]
+# AP1 workspace: this file is <ws>/src/mapping/map_generation/run_lio_sam.py
+AP1_WORKSPACE = Path(__file__).resolve().parents[3]
 WORKSPACE_SETUP = AP1_WORKSPACE / "install/setup.bash"
 
 
@@ -357,6 +370,13 @@ def parse_arguments():
     )
 
     parser.add_argument(
+        "--mounts",
+        help="Sensor mounts YAML. The launch publishes it on /tf_static and the "
+             "bag's own /tf_static is not played (needs a launch file with a "
+             "mounts_file argument, e.g. ap1_mapping lio_sam_carla.launch.py)."
+    )
+
+    parser.add_argument(
         "--launch-pkg",
         default="lio_sam",
         help="ROS 2 package containing the launch file"
@@ -387,7 +407,14 @@ def validate_inputs(args):
     if args.rate <= 0:
         raise ValueError("Playback rate must be greater than 0.")
 
-    return bag_path.resolve(), params_path.resolve()
+    mounts_path = None
+    if args.mounts:
+        mounts_path = Path(args.mounts)
+        if not mounts_path.is_file():
+            raise FileNotFoundError(f"Mounts file not found: {mounts_path}")
+        mounts_path = mounts_path.resolve()
+
+    return bag_path.resolve(), params_path.resolve(), mounts_path
 
 
 def create_output_directory(output_path):
@@ -405,6 +432,7 @@ def start_pipeline(
     launch_pkg,
     launch_file,
     record_ground_truth=False,
+    mounts_path=None,
 ):
 
     print("Starting LIO-SAM pipeline...")
@@ -414,7 +442,8 @@ def start_pipeline(
         params_path,
         launch_pkg,
         launch_file,
-        output_dir
+        output_dir,
+        mounts_path
     )
 
     if lio_process.poll() is not None:
@@ -437,7 +466,8 @@ def start_pipeline(
             bag_path,
             rate,
             lio_process,
-            recorder
+            recorder,
+            exclude_tf_static=mounts_path is not None
         )
 
         print("Bag playback completed.")
@@ -487,7 +517,7 @@ def start_pipeline(
                 pass
 
 
-def launch_lio_sam(params_path, launch_pkg, launch_file, output_dir):
+def launch_lio_sam(params_path, launch_pkg, launch_file, output_dir, mounts_path=None):
     """
     Launch LIO-SAM using the supplied parameter file.
 
@@ -525,6 +555,8 @@ def launch_lio_sam(params_path, launch_pkg, launch_file, output_dir):
         f"{shlex.quote(launch_file)} "
         f"params_file:={shlex.quote(str(params_path))}"
     )
+    if mounts_path is not None:
+        command += f" mounts_file:={shlex.quote(str(mounts_path))}"
 
     # Start LIO-SAM as a separate process
     with open(log_path, "w") as log_file:
@@ -542,7 +574,7 @@ def launch_lio_sam(params_path, launch_pkg, launch_file, output_dir):
     return process
 
 
-def play_bag(bag_path, rate, lio_process, recorder):
+def play_bag(bag_path, rate, lio_process, recorder, exclude_tf_static=False):
 
     print("Waiting for LIO-SAM to initialize...")
 
@@ -566,6 +598,9 @@ def play_bag(bag_path, rate, lio_process, recorder):
         str(rate),
         "--disable-keyboard-controls"
     ]
+    if exclude_tf_static:
+        # The mounts come from the launch file (--mounts), not the bag.
+        command += ["--exclude-topics", "/tf_static"]
 
     bag_process = subprocess.Popen(command)
 
@@ -661,7 +696,7 @@ def main():
         
         args = parse_arguments()
 
-        bag_path, params_path = validate_inputs(args)
+        bag_path, params_path, mounts_path = validate_inputs(args)
 
         output_dir = create_output_directory(args.output)
 
@@ -673,6 +708,7 @@ def main():
             args.launch_pkg,
             args.launch_file,
             record_ground_truth=args.ground_truth,
+            mounts_path=mounts_path,
         )
 
     except (FileNotFoundError, ValueError, OSError, RuntimeError) as error:

@@ -1,0 +1,64 @@
+"""map_bag.py input handling. Run: python3 -m pytest src/mapping/map_generation/tests"""
+import pytest
+
+import map_bag
+
+METADATA = """rosbag2_bagfile_information:
+  topics_with_message_count:
+    - topic_metadata: {name: /sensing/lidar/pointcloud, type: sensor_msgs/msg/PointCloud2}
+      message_count: 10
+    - topic_metadata: {name: /ground_truth/odometry, type: nav_msgs/msg/Odometry}
+      message_count: 100
+"""
+
+
+def make_bag(path, metadata=METADATA):
+    path.mkdir(parents=True)
+    (path / 'metadata.yaml').write_text(metadata)
+    return path
+
+
+def test_resolve_bag_by_path(tmp_path):
+    bag = make_bag(tmp_path / 'somewhere' / 'x_filtered')
+    assert map_bag.resolve_bag(str(bag), root=tmp_path / 'bags') == bag.resolve()
+
+
+def test_resolve_bag_by_name_in_recordings_folder(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)          # so the name doesn't also resolve as a relative path
+    root = tmp_path / 'bags'
+    bag = make_bag(root / 'kart' / '2026-12-05_campus')
+    assert map_bag.resolve_bag('kart/2026-12-05_campus', root=root) == bag.resolve()
+
+
+def test_resolve_bag_missing(tmp_path):
+    with pytest.raises(SystemExit, match='bag not found'):
+        map_bag.resolve_bag('kart/nope', root=tmp_path)
+
+
+def test_bag_topics_finds_ground_truth(tmp_path):
+    topics = map_bag.bag_topics(make_bag(tmp_path / 'b'))
+    assert map_bag.GROUND_TRUTH_TOPIC in topics
+    assert '/sensing/lidar/pointcloud' in topics
+
+
+def test_bag_topics_without_ground_truth(tmp_path):
+    meta = METADATA.split('    - topic_metadata: {name: /ground_truth')[0]
+    assert map_bag.GROUND_TRUTH_TOPIC not in map_bag.bag_topics(make_bag(tmp_path / 'b', meta))
+
+
+def test_bag_without_metadata(tmp_path):
+    (tmp_path / 'b').mkdir()
+    with pytest.raises(SystemExit, match='metadata.yaml'):
+        map_bag.bag_topics(tmp_path / 'b')
+
+
+def test_lio_command_passes_mounts_and_ground_truth(tmp_path):
+    cmd = map_bag.lio_command(tmp_path / 'bag', tmp_path / 'run', 0.5, ground_truth=True)
+    assert cmd[cmd.index('--mounts') + 1] == str(tmp_path / 'run' / 'mounts.yaml')
+    assert '--ground-truth' in cmd
+    assert '--ground-truth' not in map_bag.lio_command(tmp_path / 'bag', tmp_path / 'run', 0.5, False)
+
+
+def test_shipped_mounts_files_are_valid():
+    for mounts in (map_bag.DEFAULT_MOUNTS, map_bag.MAPPING / 'config' / 'mounts_kart.yaml'):
+        map_bag.check_inputs(map_bag.DEFAULT_PARAMS, mounts)   # exits on a bad file

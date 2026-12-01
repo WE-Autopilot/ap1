@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
-Print a quick summary of a mapping run's results folder: keyframes and path
-length of LIO-SAM's optimized trajectory, a rough start-vs-end gap, the ground
-truth's length, and the size of each saved map.
+summarize_run.py · Print a quick summary of one mapping run.
 
-    python3 scripts/summarize_run.py <run folder>/results
+  Run:        src/mapping/map_generation/summarize_run.py <run folder>/results
+  Input:      a results/ folder from run_lio_sam.py
+  Output:     printed only: LIO-SAM keyframes + path length, a rough start-vs-end
+              gap, the ground truth's length (if there is one), each map's size
+  Called by:  you; map_bag.py imports summarize()
 
-Called by scripts/map_carla.sh after LIO-SAM. The start-vs-end gap is only a
-rough check (the drive itself ends up to ~1 m from its start); see
-src/mapping/README.md, "Is the map good?".
+The start-vs-end gap is only a rough check (the CARLA drive itself ends up to
+~1 m from its start). Proper error vs ground truth is the evaluation step.
 """
 import math
 import pathlib
@@ -27,10 +28,8 @@ def path_len(t):
     return sum(math.dist(a, b) for a, b in zip(t, t[1:]))
 
 
-def main():
-    if len(sys.argv) != 2:
-        raise SystemExit(__doc__)
-    res = pathlib.Path(sys.argv[1])
+def summarize(res):
+    """Print the summary for a results folder (a pathlib.Path)."""
     opt, gt = load(res, 'lio_sam_optimized_trajectory.tum'), load(res, 'ground_truth_trajectory.tum')
     if opt:
         print(f'LIO-SAM path: {len(opt)} keyframes, {path_len(opt):.1f} m')
@@ -40,6 +39,12 @@ def main():
               f'GT start vs end {math.dist(gt[0], gt[-1]):.3f} m (how closed the drive itself was)')
     for pcd in sorted((res / 'map').glob('*.pcd')):
         print(f'{pcd.name:24s} {pcd.stat().st_size / 1e6:8.1f} MB')
+
+
+def main():
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    summarize(pathlib.Path(sys.argv[1]))
 
 
 if __name__ == '__main__':
