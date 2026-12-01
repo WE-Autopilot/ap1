@@ -17,7 +17,7 @@ BAG=~/WEAP/bags/2026-10-29_town01_airylite-v1_cv7ahrs-v1
 ## Running the filter
 
 ```bash
-python3 simulation/filter_bag.py ${BAG}_raw ${BAG}_filtered
+python3 src/mapping/simulation/filter_bag.py ${BAG}_raw ${BAG}_filtered
 ```
 
 | Flag | Meaning |
@@ -30,9 +30,9 @@ python3 simulation/filter_bag.py ${BAG}_raw ${BAG}_filtered
 | `--ground-truth-odom` | raw ground-truth odometry topic, default `/carla/hero/odometry` |
 
 ```bash
-python3 simulation/filter_bag.py ${BAG}_raw ${BAG}_filtered \
-  --lidar simulation/config/front_lidar.yaml --lidar simulation/config/rear_lidar.yaml \
-  --imu   simulation/config/cv7_ahrs.yaml
+python3 src/mapping/simulation/filter_bag.py ${BAG}_raw ${BAG}_filtered \
+  --lidar src/mapping/simulation/config/front_lidar.yaml --lidar src/mapping/simulation/config/rear_lidar.yaml \
+  --imu   src/mapping/simulation/config/cv7_ahrs.yaml
 ```
 
 - Any other topic in the raw bag is copied through.

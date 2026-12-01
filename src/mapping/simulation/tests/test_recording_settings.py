@@ -23,7 +23,7 @@ def test_shipped_config_has_the_ticket_values():
     assert cfg['tick_s'] == 0.01
     assert cfg['speed_kmh'] == 10.0
     assert cfg['map'] == 'Town01'
-    assert cfg['bag_dir'] == os.path.expanduser('~/WEAP/bags')
+    assert cfg['bag_dir'] == os.path.expanduser('~/WEAP/bags/carla')
 
 
 def test_flags_override_the_config_and_absent_flags_do_not():

@@ -3,7 +3,7 @@
 # Tests
 
 ```bash
-python3 -m pytest simulation/tests
+python3 -m pytest src/mapping/simulation/tests
 ```
 
 No CARLA or ROS needed. [conftest.py](conftest.py) puts `simulation/` on the

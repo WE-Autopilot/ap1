@@ -20,7 +20,7 @@ slice in step with the IMU.
 
 ## Bag names
 
-Bags live outside Git, in `~/WEAP/bags/` (`bag_dir` in
+Bags live outside Git, in the recordings folder's CARLA part, `~/WEAP/bags/carla/` (`bag_dir` in
 [config/recording.yaml](../config/recording.yaml), or `--bag-dir`). Names are
 `<date>_<map>_<lidar>-v<N>_<imu>-v<N>[_short]_<raw|filtered>`, where each sensor
 is its config's file name (underscores dropped) and `N` is its `version`, e.g.
@@ -29,9 +29,9 @@ is its config's file name (underscores dropped) and `N` is its `version`, e.g.
 ## Recording a raw bag
 
 ```bash
-python3 simulation/record_bag.py                # drive every road of Town01
-python3 simulation/record_bag.py --short        # smallest closed loop through the spawn point
-python3 simulation/record_bag.py --filter       # also write the _filtered bag
+python3 src/mapping/simulation/record_bag.py                # drive every road of Town01
+python3 src/mapping/simulation/record_bag.py --short        # smallest closed loop through the spawn point
+python3 src/mapping/simulation/record_bag.py --filter       # also write the _filtered bag
 ```
 
 Driving and recording settings are in [config/recording.yaml](../config/recording.yaml).
@@ -68,10 +68,10 @@ to swap in a whole other settings file. Other flags:
 
   ```bash
   # CARLA on this PC's Windows, recorder in WSL. The IP can change when WSL restarts.
-  python3 simulation/record_bag.py --host "$(ip route show default | awk '{print $3}')"
+  python3 src/mapping/simulation/record_bag.py --host "$(ip route show default | awk '{print $3}')"
 
   # CARLA over Tailscale. Run `tailscale ip -4` on the CARLA machine to get its IP.
-  python3 simulation/record_bag.py --host <tailscale-ip>
+  python3 src/mapping/simulation/record_bag.py --host <tailscale-ip>
   ```
 
 - **Route.** Plans a loop through every road (one direction each) that ends at

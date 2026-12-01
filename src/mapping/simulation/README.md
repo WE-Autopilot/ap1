@@ -17,7 +17,7 @@ CARLA test drive ──record_bag.py──> raw bag ──filter_bag.py──> f
 > names, timestamps, the LiDAR's beams) and settings in [config/](config/README.md)
 > (recording, sensors, mounts).
 
-3. **[Test](tests/README.md):** `python3 -m pytest simulation/tests` checks the
+3. **[Test](tests/README.md):** `python3 -m pytest src/mapping/simulation/tests` checks the
    route planner and the config handling (recording settings, sensor and mount
    configs, CARLA version matching). It needs no CARLA and no ROS, so run it after
    any change here.
@@ -30,10 +30,10 @@ With CARLA running:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-python3 -m pip install -r simulation/requirements.txt --break-system-packages  # once
-python3 simulation/record_bag.py --filter            # record, then filter -> *_raw and *_filtered
-ros2 bag play ~/WEAP/bags/<name>_filtered --clock    # play it into LIO-SAM
+python3 -m pip install -r src/mapping/simulation/requirements.txt --break-system-packages  # once
+python3 src/mapping/simulation/record_bag.py --filter            # record, then filter -> *_raw and *_filtered
+ros2 bag play ~/WEAP/bags/carla/<name>_filtered --clock    # play it into LIO-SAM
 ```
 
 To build a map in one command (record, filter, LIO-SAM, summary), use
-`scripts/map_carla.sh`: see [src/mapping/README.md](../src/mapping/README.md).
+`map_generation/map_carla.py`: see [the mapping README](../README.md).

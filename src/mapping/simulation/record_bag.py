@@ -12,12 +12,12 @@ rosbag2 bag, so no LiDAR slice is lost.
 Settings come from config/recording.yaml; each has a flag that overrides it.
 
     source /opt/ros/jazzy/setup.bash
-    python3 -m pip install -r simulation/requirements.txt --break-system-packages  # once
-    python3 simulation/record_bag.py                              # whole map
-    python3 simulation/record_bag.py --short                      # smallest closed loop
-    python3 simulation/record_bag.py --host my-pc --filter
+    python3 -m pip install -r src/mapping/simulation/requirements.txt --break-system-packages  # once
+    python3 src/mapping/simulation/record_bag.py                              # whole map
+    python3 src/mapping/simulation/record_bag.py --short                      # smallest closed loop
+    python3 src/mapping/simulation/record_bag.py --host my-pc --filter
 
-See simulation/recorder/README.md ("Recording a raw bag").
+See src/mapping/simulation/recorder/README.md ("Recording a raw bag").
 """
 import argparse
 import math
@@ -134,7 +134,7 @@ def main():
         import carla
     except ImportError as e:
         raise SystemExit(f'{e}. Source ROS 2 (source /opt/ros/jazzy/setup.bash) and install the '
-                         'CARLA client (python3 -m pip install -r simulation/requirements.txt '
+                         'CARLA client (python3 -m pip install -r src/mapping/simulation/requirements.txt '
                          '--break-system-packages)') from None
 
     client = connect(args.host, args.port)

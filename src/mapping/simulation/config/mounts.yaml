@@ -1,6 +1,8 @@
 # Where each sensor sits on the kart, relative to base_link.
-# Whatever records the raw bag must attach the CARLA sensors here and publish
-# the same poses on /tf_static, so this is the one place to change mount positions.
+# record_bag.py attaches the CARLA sensors here (and writes them to the bag's
+# /tf_static); while mapping, the LIO-SAM launch publishes these same poses
+# (map_bag.py --mounts), so this is the one place to change mount positions.
+# The kart's own mounts: config/mounts_kart.yaml.
 # When these change, update the extrinsics table in simulation/config/README.md.
 #
 # ROS axes: x forward, y left, z up, in metres. roll, pitch, yaw in degrees.
