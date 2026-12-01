@@ -9,8 +9,7 @@ For setup see SETUP.md.
 - `src/bringup`: launch files for the full system
 - `src/msgs`: `ap1_msgs`, messages between subsystems
 - `src/perception`: Perception
-- `src/mapping`, `src/localization`: Mapping & Localization
+- `src/mapping`, `src/localization`: Mapping & Localization (`src/mapping` also holds the CARLA simulation and the map generation tools)
 - `src/planning`, `src/control`: Planning & Control
 - `src/console`: operator console UI
-- `simulation/`: CARLA bag recording and sensor filtering (see `simulation/README.md`)
-- `scripts/`: helper scripts, including `map_carla.sh` (see `src/mapping/README.md`)
+- `scripts/`: helper scripts

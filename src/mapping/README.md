@@ -1,6 +1,6 @@
 # Mapping (5.3): CARLA map in one command
 
-`scripts/map_carla.sh` runs the whole mapping pipeline:
+`map_generation/map_carla.py` runs the whole mapping pipeline:
 
 ```
 CARLA drive ─record_bag.py─> raw bag ─filter_bag.py─> filtered bag ─run_lio_sam.py─> map + trajectories + summary
@@ -9,6 +9,20 @@ CARLA drive ─record_bag.py─> raw bag ─filter_bag.py─> filtered bag ─ru
 The filtered bag carries the same ICD topics the kart will publish
 (`/sensing/lidar/pointcloud`, `/sensing/imu/data`, `/tf_static`), so everything
 after the filter is the same pipeline we'll run on real kart bags.
+
+## What's in this package
+
+`ap1_mapping` is a ROS package with no nodes of its own: it installs the
+LIO-SAM launch file and params, so `ros2 launch ap1_mapping lio_sam_carla.launch.py`
+works from any folder. Mapping runs offline (bag in, map out); only localization
+runs on the kart.
+
+| Folder | What |
+|---|---|
+| [config/](config/) | LIO-SAM params (`lio_sam_carla.yaml`, `lio_sam_paper.yaml`), kart sensor mounts (`mounts_kart.yaml`, placeholder) |
+| [launch/](launch/) | `lio_sam_carla.launch.py` (LIO-SAM + optional sensor mounts from a YAML file) |
+| [simulation/](simulation/README.md) | CARLA: record a drive, filter it to the kart's sensors |
+| [map_generation/](map_generation/README.md) | bag → map: `map_bag.py` (any bag), `map_carla.py` (CARLA in one command), `run_lio_sam.py`, `summarize_run.py` |
 
 ## Before the first run (once per machine)
 
@@ -22,13 +36,13 @@ after the filter is the same pipeline we'll run on real kart bags.
    (mixing build styles breaks `build/`).
 2. Install the CARLA client and the recorder's packages:
    ```bash
-   python3 -m pip install -r simulation/requirements.txt --break-system-packages
+   python3 -m pip install -r src/mapping/simulation/requirements.txt --break-system-packages
    ```
 3. For checking the map: `pip install evo --break-system-packages` (error vs
    ground truth), `sudo apt install pcl-tools` (`pcl_viewer`), and optionally
    [CloudCompare](https://www.cloudcompare.org/) on Windows.
 4. CARLA on Windows, scripts in WSL: turn on mirrored networking. See
-   [simulation/recorder/README.md](../../simulation/recorder/README.md), "Recording a raw bag".
+   [simulation/recorder/README.md](simulation/recorder/README.md), "Recording a raw bag".
 
 ## Start CARLA
 
@@ -45,23 +59,31 @@ stuck or drive somewhere unexpected. Ports 2000 and 2001 must be reachable.
 
 ## Run it
 
-From the repo root:
+From the repo root, with ROS and the workspace sourced (the script checks, it doesn't source them for you):
 
 ```bash
-scripts/map_carla.sh --map Town01 --short
+source /opt/ros/jazzy/setup.bash && source install/setup.bash
+src/mapping/map_generation/map_carla.py --map Town01 --short
 ```
 
 The script checks your setup, records a closed loop, filters it to the kart's
 sensors, runs LIO-SAM at 0.5×, saves the map and prints a summary. Drop
 `--short` to drive every road of the map (much longer, much bigger bags).
 
-To map a bag you already recorded (CARLA not needed):
+The raw and filtered bags go to the recordings folder, `~/WEAP/bags/carla/`
+(or `$AP1_BAGS/carla`); the map goes to `~/WEAP/maps/<date>_<time>_<town>/`.
+
+To map a bag you already recorded, from CARLA or the kart (CARLA not needed):
 
 ```bash
-scripts/map_carla.sh --bag ~/WEAP/bags/<name>_filtered
+src/mapping/map_generation/map_bag.py --bag carla/<name>_filtered
+src/mapping/map_generation/map_bag.py --bag kart/<name> --mounts src/mapping/config/mounts_kart.yaml
 ```
 
-`scripts/map_carla.sh --dry-run ...` prints the commands without running them.
+`--bag` is a path or a name inside `~/WEAP/bags`. What a kart bag must contain,
+and why the mounts come from a YAML file instead of the bag: see
+[map_generation/README.md](map_generation/README.md).
+`--dry-run` prints the commands without running them.
 
 **Towns:** Town01 works. **Town02 crashes CARLA 0.9.16** at the same spot every
 time (by the plaza, about 47% of the `--short` loop) with "Fatal error" or "Pure
@@ -154,16 +176,20 @@ before writing, so use a new one each time.
 
 ## Options
 
+`map_carla.py` options (`map_bag.py` shares `--params`, `--mounts`, `--rate`, `--paper-imu`, `--out`, `--dry-run`):
+
 | Option | Default | Use it when |
 |---|---|---|
 | `--map <Town>` | | recording a new drive |
 | `--short` | off | you want the quick loop, not every road |
 | `--spawn-point N` | 0 | the route fails ("can't get back to the start", "inside a junction"); check the printed route changes |
-| `--bag <path>` | | re-mapping a filtered bag you already have |
 | `--paper-imu` | off | LIO-SAM's IMU node dies or the path flies off (uses the paper's IMU noise instead of the CV7 values) |
 | `--rate R` | 0.5 | slower if LIO-SAM falls behind |
 | `--host <host>` | `$CARLA_HOST` or `localhost` | CARLA runs on another machine (e.g. a desktop when a laptop struggles) |
 | `--params <yaml>` | `src/mapping/config/lio_sam_carla.yaml` | trying other LIO-SAM params |
+| `--mounts <yaml>` | `src/mapping/simulation/config/mounts.yaml` | other sensor mounts (used both to place the CARLA sensors and on `/tf_static` while mapping) |
+| `--name <text>` | the town, e.g. `town01_short` | naming a run: bags `<date>_<time>_<text>_raw/_filtered`, map folder `<date>_<time>_<text>` |
+| `--bag-dir <dir>` | `~/WEAP/bags/carla` | keeping the bags somewhere else |
 | `--out <dir>` | `~/WEAP/maps` | saving runs somewhere else |
 
 ## When it goes wrong
@@ -174,8 +200,8 @@ before writing, so use a new one each time.
 | Route fails before driving | Try another `--spawn-point`; check the printed route length changes (nearby spawn points can give the same loop) |
 | CARLA "Fatal error" / "Pure virtual function being called" mid-drive | Town02 bug (see Towns). Use another town. Crash dumps: `%LOCALAPPDATA%\CarlaUE4\Saved\Crashes` |
 | `time-out ... waiting for the simulator` | CARLA crashed or froze. Restart CARLA (it may be stuck in synchronous mode) |
-| Recording stopped early ("is partial") | The bag is still usable for testing (no loop closure): `python3 simulation/filter_bag.py <raw> <filtered>`, then `--bag <filtered>` |
-| `LIO-SAM run FAILED`, `imuPreintegration` died, or `Large velocity` in the log | Rerun the same bag with `--paper-imu --bag <run folder>/bag_filtered` |
+| Recording stopped early ("is partial") | The bag is still usable for testing (no loop closure): `python3 src/mapping/simulation/filter_bag.py <raw> <filtered>`, then `map_bag.py --bag <filtered>` |
+| `LIO-SAM run FAILED`, `imuPreintegration` died, or `Large velocity` in the log | Rerun the same bag: `map_bag.py --paper-imu --bag carla/<name>_filtered` |
 | `mapOptimization ... escalating to 'SIGTERM'` in `lio_sam.log` | Harmless: LIO-SAM's own save on shutdown (`savePCD: true`) was slow. The map was already saved |
 | Two paths in RViz, or an old run interfering | `pkill -f lio_sam_`, then check `ros2 node list` is empty |
 | Large evo error or a doubled map | Loop closure missed. Use a town with buildings |

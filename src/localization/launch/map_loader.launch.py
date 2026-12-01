@@ -2,7 +2,7 @@
 
 The .pcd lives outside the repo (too big for git). By default it's the team map at
 ~/WEAP/maps/ap1_map/pointcloud_map.pcd (see SETUP.md), but any .pcd works, e.g. a
-map_carla.sh output. The projector info (Local, no GNSS) is in config/.
+map_carla.py output. The projector info (Local, no GNSS) is in config/.
 
     ros2 launch ap1_localization map_loader.launch.py
     ros2 launch ap1_localization map_loader.launch.py pointcloud_map:=<run>/results/map/GlobalMap.pcd
