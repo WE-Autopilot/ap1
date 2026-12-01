@@ -1,20 +1,16 @@
-"""Planning outline for non-ground point-in-box association v0.
+"""Associate non-ground LiDAR points with YOLO boxes and measure them in base_link.
 
-Signatures and contracts only; numerical operations are not implemented.
-The object-selection responsibilities currently in projection.py and the YOLO
-callback are duplicated here as proposed interfaces for sprint review. Existing
-callers stay intact. Deprecation of projection.py is a later integration change.
+Pixel coordinates select cloud rows. The original XYZ rows supply the median
+position and the observed span along each vehicle axis, in metres.
 
-No ROS messages, YOLO inference, ground filtering, clustering, KITTI or Numba
-belong in this module. All output geometry is calculated in base_link.
+For object depth, the legacy projection.box_select_points is deprecated in
+favor of this module. Lane projection still uses helpers from projection.py.
 """
-
-from __future__ import annotations
 
 from typing import NamedTuple
 
 import numpy as np
-from numpy.typing import NDArray
+from numpy.typing import ArrayLike, NDArray
 
 FloatArray = NDArray[np.float64]
 IntArray = NDArray[np.int64]
@@ -22,7 +18,7 @@ BoolArray = NDArray[np.bool_]
 
 
 class AssociationMatch(NamedTuple):
-    """Proposed result record; detection_index refers to the original box row."""
+    """A YOLO box index and the base_link cloud rows supporting its measurement."""
 
     detection_index: int
     point_indices: IntArray
@@ -30,24 +26,88 @@ class AssociationMatch(NamedTuple):
     extent_xyz: FloatArray
 
 
+def _rows(values: ArrayLike, width: int, *, require_samples: bool = False) -> FloatArray:
+    """Check the number of coordinates per row, including for empty arrays."""
+    rows = np.asarray(values, dtype=np.float64)
+    if rows.ndim != 2 or rows.shape[1] != width:
+        raise ValueError(f'expected an (N, {width}) array, got {rows.shape}')
+    if require_samples and (len(rows) == 0 or not np.isfinite(rows).all()):
+        raise ValueError('statistics require at least one point and all finite coordinates')
+    return rows
+
+
+def _rotation(matrix: ArrayLike) -> FloatArray:
+    """Validate a proper rotation, allowing for rounding of calibration values."""
+    rotation = np.asarray(matrix, dtype=np.float64)
+    if (
+        rotation.shape != (3, 3)
+        or not np.isfinite(rotation).all()
+        or not np.allclose(rotation.T @ rotation, np.eye(3), atol=1e-5)
+        or not np.isclose(np.linalg.det(rotation), 1, atol=1e-5)
+    ):
+        raise ValueError('expected a finite, right-handed orthonormal 3x3 rotation')
+    return rotation
+
+
 def transform_points(
-    points_xyz: FloatArray,
-    transform_target_from_source: FloatArray,
+    points_xyz: FloatArray, transform_target_from_source: FloatArray
 ) -> FloatArray:
-    """Express corresponding XYZ rows in a different coordinate frame.
+    """Rotate and translate XYZ rows in metres, preserving their cloud indices."""
+    points = _rows(points_xyz, 3)
+    transform = np.asarray(transform_target_from_source, dtype=np.float64)
+    if (
+        transform.shape != (4, 4)
+        or not np.isfinite(transform).all()
+        or not np.allclose(transform[3], [0, 0, 0, 1])
+    ):
+        raise ValueError('expected a finite homogeneous rigid transform')
+    rotation = _rotation(transform[:3, :3])
+    translation = transform[:3, 3]
+    # Invalid returns keep their row numbers until the visibility check.
+    with np.errstate(invalid='ignore', over='ignore'):
+        return points @ rotation.T + translation
 
-    Inputs:
-        points_xyz: (N, 3), coordinates in metres in the source frame.
-        transform_target_from_source: (4, 4), a rigid homogeneous transform.
 
-    Return:
-        (N, 3) points in the target frame, without modifying the input.
+def _distort_normalized(xy: FloatArray, coefficients: FloatArray) -> FloatArray:
+    """Map ideal camera rays (X/Z, Y/Z) onto the raw image's distorted rays."""
+    # A shorter distortion model omits higher-order radial coefficients.
+    k1, k2, p1, p2, k3, k4, k5, k6 = np.pad(coefficients, (0, 8 - len(coefficients)))
+    x, y = xy.T
+    radius_sq = x * x + y * y
+    numerator = 1 + radius_sq * (k1 + radius_sq * (k2 + radius_sq * k3))
+    denominator = 1 + radius_sq * (k4 + radius_sq * (k5 + radius_sq * k6))
+    radial_scale = numerator / denominator
+    tangent_x = 2 * p1 * x * y + p2 * (radius_sq + 2 * x * x)
+    tangent_y = p1 * (radius_sq + 2 * y * y) + 2 * p2 * x * y
+    return np.column_stack((x * radial_scale + tangent_x, y * radial_scale + tangent_y))
 
-    Preserve ordering and point count, including invalid rows, so projection
-    indices still identify the original base_link points. Reject invalid
-    transform dimensions or values. Filtering belongs to the projection stage.
-    """
-    raise NotImplementedError('Planning outline only.')
+
+def validate_camera_projection(
+    projection_matrix: FloatArray,
+    *,
+    rectification_matrix: FloatArray,
+    image_size: tuple[int, int],
+    distortion_coeffs: FloatArray | None = None,
+) -> None:
+    """Raise ValueError if the camera model cannot project onto the detector image."""
+    projection = np.asarray(projection_matrix, dtype=np.float64)
+    rectification = _rotation(rectification_matrix)
+    width, height = image_size
+    if not all(isinstance(size, (int, np.integer)) and size > 0 for size in (width, height)):
+        raise ValueError('image width and height must be positive integers')
+    if (
+        projection.shape != (3, 4)
+        or not np.isfinite(projection).all()
+        or min(projection[0, 0], projection[1, 1]) <= 0
+        or not np.allclose(projection[2], [0, 0, 1, 0])
+    ):
+        raise ValueError('expected a finite 3x4 pinhole projection with positive focal lengths')
+    if distortion_coeffs is not None:
+        if not np.allclose(rectification, np.eye(3)) or np.any(projection[:, 3]):
+            raise ValueError('raw pixel projection requires identity R and [K|0]')
+        coefficients = np.asarray(distortion_coeffs, dtype=np.float64)
+        if coefficients.size not in (0, 4, 5, 8) or not np.isfinite(coefficients).all():
+            raise ValueError('expected 0, 4, 5 or 8 finite raw distortion coefficients')
 
 
 def pointcloud_to_pixel(
@@ -57,86 +117,75 @@ def pointcloud_to_pixel(
     rectification_matrix: FloatArray,
     image_size: tuple[int, int],
     min_depth_m: float = 0.1,
+    distortion_coeffs: FloatArray | None = None,
 ) -> tuple[FloatArray, IntArray]:
-    """Planned successor to projection.pointcloud_to_pixel, with validity checks.
+    """Return visible (u, v) pixels and their original optical-frame cloud indices.
 
-    Inputs:
-        points_camera: (N, 3), points in the camera optical frame.
-        projection_matrix: (3, 4), obtained from image_geometry and matched
-            to the image coordinate system used by the detection boxes.
-        rectification_matrix: (3, 3), rotation required by that projection.
-            Identity if already accounted for upstream; do not apply it twice.
-        image_size: (width, height) of that image, in pixels.
-        min_depth_m: positive threshold for usable camera depth.
-
-    Return:
-        pixels_xy: (M, 2), finite, in-image pixel coordinates, without rounding.
-        point_indices: (M,), corresponding rows of points_camera.
-
-    Exclude nonfinite points, points behind/near the projection plane and
-    out-of-image projections. Empty input produces shaped empty outputs.
-    Validate calibration rather than interpreting invalid calibration as an
-    empty scene. This contract uses rectified-image boxes; raw distorted-image
-    projection would require an explicit alternative agreed at integration.
-
-    The signature intentionally extends the old helper; it is not a drop-in
-    replacement for existing projection.py callers.
+    For rectified images, apply CameraInfo.R and P. For raw images, pass the
+    distortion coefficients (possibly empty), the identity rotation and [K|0].
+    image_size is (width, height) of the image used for the published pixel boxes.
     """
-    raise NotImplementedError('Planning outline only.')
+    camera = _rows(points_camera, 3)
+    projection = np.asarray(projection_matrix, dtype=np.float64)
+    rectification = np.asarray(rectification_matrix, dtype=np.float64)
+    validate_camera_projection(
+        projection,
+        rectification_matrix=rectification,
+        image_size=image_size,
+        distortion_coeffs=distortion_coeffs,
+    )
+    if not np.isfinite(min_depth_m) or min_depth_m <= 0:
+        raise ValueError('min_depth_m must be finite and positive')
+
+    in_front = np.isfinite(camera).all(axis=1) & (camera[:, 2] > min_depth_m)
+    cloud_indices = np.flatnonzero(in_front)
+    points = camera[cloud_indices]
+    with np.errstate(over='ignore', divide='ignore', invalid='ignore'):
+        if distortion_coeffs is None:
+            rectified = points @ rectification.T
+            # P maps (X, Y, Z, 1) to (u*Z, v*Z, Z) in the rectified image.
+            homogeneous = rectified @ projection[:, :3].T + projection[:, 3]
+            rectified_in_front = np.isfinite(homogeneous).all(axis=1) & (
+                homogeneous[:, 2] > min_depth_m
+            )
+            homogeneous = homogeneous[rectified_in_front]
+            cloud_indices = cloud_indices[rectified_in_front]
+            pixels = homogeneous[:, :2] / homogeneous[:, 2:3]
+        else:
+            normalized_xy = points[:, :2] / points[:, 2:3]
+            coefficients = np.asarray(distortion_coeffs, dtype=np.float64).reshape(-1)
+            if coefficients.size:
+                normalized_xy = _distort_normalized(normalized_xy, coefficients)
+            # K scales rays by focal length and shifts them to the principal point.
+            pixels = normalized_xy @ projection[:2, :2].T + projection[:2, 2]
+
+    u, v = pixels.T
+    width, height = image_size
+    visible = (0 <= u) & (u < width) & (0 <= v) & (v < height)
+    return pixels[visible], cloud_indices[visible]
 
 
 def check_box(coords: FloatArray, box: FloatArray) -> BoolArray:
-    """Duplicate the responsibility of projection.check_box in the outline.
-
-    Inputs:
-        coords: (M, 2), valid projected (u, v) pixels.
-        box: (4,), [xmin, ymin, xmax, ymax] in the same pixel coordinates.
-
-    Return:
-        (M,) boolean mask. True means the projected point is inside the box.
-
-    Planned boundary convention: xmin <= u < xmax and ymin <= v < ymax.
-    Reject malformed array shapes. An empty/reversed/nonfinite box selects
-    nothing. These validity rules are intentional; compatibility with the
-    legacy helper is required for valid inputs, not its invalid-input quirks.
-
-    This function only constructs a mask. The caller uses it to select the
-    corresponding original XYZ rows; the median is not calculated on pixels.
-    """
-    raise NotImplementedError('Planning outline only.')
+    """Include the left and top box edges and exclude the right and bottom edges."""
+    pixels = _rows(coords, 2)
+    bounds = np.asarray(box, dtype=np.float64)
+    if bounds.shape != (4,):
+        raise ValueError('expected an xyxy box')
+    if not np.isfinite(bounds).all():
+        return np.zeros(len(pixels), dtype=bool)
+    x, y = pixels.T
+    left, top, right, bottom = bounds
+    return (left <= x) & (x < right) & (top <= y) & (y < bottom)
 
 
 def get_centroid(points: FloatArray) -> FloatArray:
-    """Duplicate projection.get_centroid's coordinate-wise median operation.
-
-    Input:
-        points: (M, 3), finite associated points already in base_link.
-
-    Return:
-        (3,), coordinate-wise median XYZ in metres, not the arithmetic mean.
-
-    The caller enforces the minimum support count before invoking this helper.
-    Reject empty/malformed/nonfinite input. Do not return a zero placeholder.
-    Calculate the median after transforming points into the output frame;
-    rotating a coordinate-wise median is not generally equivalent.
-    """
-    raise NotImplementedError('Planning outline only.')
+    """Return the coordinate-wise median XYZ of the selected base_link points."""
+    return np.median(_rows(points, 3, require_samples=True), axis=0)
 
 
 def get_point_extent(points: FloatArray) -> FloatArray:
-    """Calculate the observed axis-aligned size of associated base_link points.
-
-    Input:
-        points: (M, 3), finite nonempty associated points in metres.
-
-    Return:
-        (3,), [max(x)-min(x), max(y)-min(y), max(z)-min(z)].
-
-    Zero extent along an axis is valid. No inferred size, rotation, padding or
-    outlier trimming is applied. This describes observed returns, not the full
-    physical object. Reject empty/malformed/nonfinite input.
-    """
-    raise NotImplementedError('Planning outline only.')
+    """Observed min-to-max span in metres along each base_link axis."""
+    return np.ptp(_rows(points, 3, require_samples=True), axis=0)
 
 
 def box_select_points(
@@ -149,37 +198,38 @@ def box_select_points(
     image_size: tuple[int, int],
     min_points: int = 3,
     min_depth_m: float = 0.1,
+    distortion_coeffs: FloatArray | None = None,
 ) -> list[AssociationMatch]:
-    """Proposed home for the box-selection/median stage moving out of YOLO.
+    """Return measurements for boxes with at least min_points, in detection order.
 
-    Inputs:
-        points_base: (N, 3), finite non-ground points expressed in base_link.
-        boxes_xyxy: (B, 4), original-image pixel boxes, in detection order.
-        transform_camera_from_base: (4, 4), camera optical <- base_link.
-        projection_matrix, rectification_matrix, image_size:
-            One consistent camera-calibration snapshot for this cycle.
-        min_points: positive minimum support; exactly three passes by default.
-        min_depth_m: positive projection-depth threshold.
-
-    Planned sequence, duplicated from the current object-association path:
-        1. Transform and project the cloud once, retaining original indices.
-        2. For each box, call check_box on the projected coordinates.
-        3. Apply the mask to the projection's point_indices, then select the
-           corresponding points_base rows. Do not take the median of pixels.
-        4. Omit boxes with fewer than min_points selected points.
-        5. Calculate get_centroid and get_point_extent on selected XYZ rows.
-
-    Return:
-        Supported AssociationMatch records in original detection order.
-        detection_index preserves correspondence when other boxes are skipped.
-        point_indices refers to points_base; its length is the support count.
-        position_xyz is used for both result pose and box centre under #90.
-
-    Empty clouds/boxes return an empty list. Invalid shapes, parameters or
-    calibration raise errors. Boxes may share points; no clustering, background
-    rejection or exclusive assignment is implied.
-
-    Unlike the legacy box_select_points helper, unsupported detections are
-    omitted rather than represented by [0, 0, 0]. No ROS messages are created.
+    Overlapping boxes may share points. Extents describe the visible returns
+    along the base_link axes. Occluded surfaces are not estimated.
     """
-    raise NotImplementedError('Planning outline only.')
+    if not isinstance(min_points, (int, np.integer)) or min_points < 1:
+        raise ValueError('min_points must be a positive integer')
+    base_xyz = _rows(points_base, 3)
+    boxes = _rows(boxes_xyxy, 4)
+    camera_xyz = transform_points(base_xyz, transform_camera_from_base)
+    pixels, cloud_indices = pointcloud_to_pixel(
+        camera_xyz,
+        projection_matrix,
+        rectification_matrix=rectification_matrix,
+        image_size=image_size,
+        min_depth_m=min_depth_m,
+        distortion_coeffs=distortion_coeffs,
+    )
+    matches = []
+    for detection_index, box in enumerate(boxes):
+        selected_indices = cloud_indices[check_box(pixels, box)]
+        if len(selected_indices) < min_points:
+            continue
+        selected_xyz = base_xyz[selected_indices]
+        matches.append(
+            AssociationMatch(
+                detection_index=detection_index,
+                point_indices=selected_indices,
+                position_xyz=get_centroid(selected_xyz),
+                extent_xyz=get_point_extent(selected_xyz),
+            )
+        )
+    return matches
