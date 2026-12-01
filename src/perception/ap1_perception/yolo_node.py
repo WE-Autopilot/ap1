@@ -20,7 +20,16 @@ COLOR_TOPIC = "camera/camera/color/image_raw"
 PUBLISH_TOPIC = "ap1/perception/objects_2d"
 
 YOLO_MODEL_FILE = "yolo26n.onnx"
-MODEL_CLASSES = {11: ObjectClass.SIGN_STOP,}
+# YOLO (COCO) class id -> our ObjectClass
+MODEL_CLASSES = {
+    0: ObjectClass.PEDESTRIAN,  # person
+    2: ObjectClass.VEHICLE,     # car
+    3: ObjectClass.VEHICLE,     # motorcycle
+    5: ObjectClass.VEHICLE,     # bus
+    7: ObjectClass.VEHICLE,     # truck
+    11: ObjectClass.SIGN_STOP,  # stop sign
+    **{coco_id: ObjectClass.ANIMAL for coco_id in range(14, 24)},  # bird to giraffe
+}
 
 
 def default_yolo_model() -> str:
