@@ -1,4 +1,4 @@
-[simulation](README.md) · [recorder](recorder/README.md) · **filter** · [common](common/README.md) · [config](config/README.md) · [tests](tests/README.md)
+[simulation](README.md) · [recorder](recorder/README.md) · **filter** · [common](common/README.md) · [config](config/README.md) · [tests](../../test/README.md)
 
 # Filter
 
@@ -17,7 +17,7 @@ BAG=~/WEAP/bags/2026-10-29_town01_airylite-v1_cv7ahrs-v1
 ## Running the filter
 
 ```bash
-python3 src/mapping/simulation/filter_bag.py ${BAG}_raw ${BAG}_filtered
+ros2 run ap1_mapping filter_bag ${BAG}_raw ${BAG}_filtered
 ```
 
 | Flag | Meaning |
@@ -30,9 +30,9 @@ python3 src/mapping/simulation/filter_bag.py ${BAG}_raw ${BAG}_filtered
 | `--ground-truth-odom` | raw ground-truth odometry topic, default `/carla/hero/odometry` |
 
 ```bash
-python3 src/mapping/simulation/filter_bag.py ${BAG}_raw ${BAG}_filtered \
-  --lidar src/mapping/simulation/config/front_lidar.yaml --lidar src/mapping/simulation/config/rear_lidar.yaml \
-  --imu   src/mapping/simulation/config/cv7_ahrs.yaml
+ros2 run ap1_mapping filter_bag ${BAG}_raw ${BAG}_filtered \
+  --lidar src/mapping/ap1_mapping/simulation/config/front_lidar.yaml --lidar src/mapping/ap1_mapping/simulation/config/rear_lidar.yaml \
+  --imu   src/mapping/ap1_mapping/simulation/config/cv7_ahrs.yaml
 ```
 
 - Any other topic in the raw bag is copied through.

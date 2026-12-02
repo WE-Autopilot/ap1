@@ -1,9 +1,9 @@
 # Mapping (5.3): CARLA map in one command
 
-`map_generation/map_carla.py` runs the whole mapping pipeline:
+`ros2 run ap1_mapping map_carla` runs the whole mapping pipeline:
 
 ```
-CARLA drive ─record_bag.py─> raw bag ─filter_bag.py─> filtered bag ─run_lio_sam.py─> map + trajectories + summary
+CARLA drive ─record_bag─> raw bag ─filter_bag─> filtered bag ─run_lio_sam─> map + trajectories + summary
 ```
 
 The filtered bag carries the same ICD topics the kart will publish
@@ -12,17 +12,28 @@ after the filter is the same pipeline we'll run on real kart bags.
 
 ## What's in this package
 
-`ap1_mapping` is a ROS package with no nodes of its own: it installs the
-LIO-SAM launch file and params, so `ros2 launch ap1_mapping lio_sam_carla.launch.py`
-works from any folder. Mapping runs offline (bag in, map out); only localization
-runs on the kart.
+`ap1_mapping` is a Python (`ament_python`) ROS package of offline tools: bag in,
+map out (only localization runs on the kart). `colcon build` installs the code,
+one `ros2 run ap1_mapping <tool>` command per tool, and the LIO-SAM launch file
+and params (`ros2 launch ap1_mapping lio_sam_carla.launch.py`), all usable from
+any folder once the workspace is sourced.
+
+| Command | Does |
+|---|---|
+| `ros2 run ap1_mapping map_carla` | record + filter a CARLA drive, then map it (one command) |
+| `ros2 run ap1_mapping map_bag` | map any recorded bag, CARLA or kart |
+| `ros2 run ap1_mapping record_bag` / `filter_bag` | the two CARLA steps on their own |
+| `ros2 run ap1_mapping run_lio_sam` | LIO-SAM on one bag (what `map_bag` uses) |
+| `ros2 run ap1_mapping summarize_run` | the summary for an existing run's `results/` |
 
 | Folder | What |
 |---|---|
+| [setup.py](setup.py), [package.xml](package.xml) | build: installs `ap1_mapping/`, the commands above, `launch/` and `config/` |
 | [config/](config/) | LIO-SAM params (`lio_sam_carla.yaml`, `lio_sam_paper.yaml`), kart sensor mounts (`mounts_kart.yaml`, placeholder) |
 | [launch/](launch/) | `lio_sam_carla.launch.py` (LIO-SAM + optional sensor mounts from a YAML file) |
-| [simulation/](simulation/README.md) | CARLA: record a drive, filter it to the kart's sensors |
-| [map_generation/](map_generation/README.md) | bag → map: `map_bag.py` (any bag), `map_carla.py` (CARLA in one command), `run_lio_sam.py`, `summarize_run.py` |
+| [ap1_mapping/simulation/](ap1_mapping/simulation/README.md) | CARLA: record a drive, filter it to the kart's sensors |
+| [ap1_mapping/map_generation/](ap1_mapping/map_generation/README.md) | bag → map: `map_bag` (any bag), `map_carla` (CARLA in one command), `run_lio_sam`, `summarize_run` |
+| [test/](test/README.md) | `cd src/mapping && python3 -m pytest test` |
 
 ## Before the first run (once per machine)
 
@@ -31,18 +42,28 @@ runs on the kart.
    ./ap1_setup.sh
    ```
    It imports LIO-SAM, patches it for Jazzy, installs dependencies and runs
-   `colcon build`. After that, rebuild with plain `colcon build` from the repo
-   root. Release is already set in `colcon.meta`; don't add `--symlink-install`
-   (mixing build styles breaks `build/`).
+   `colcon build`. After that, rebuild from the repo root.
+   - **After editing the mapping code:** `colcon build --packages-select ap1_mapping`
+     (a plain build installs a copy, so edits only count after rebuilding).
+   - **Or build it with `--symlink-install`** so edits to existing files count
+     immediately (new files or commands still need a rebuild). Pick one style
+     and stick to it: switching a package between plain and symlink fails
+     (`existing path cannot be removed`) until you `rm -rf build/ap1_mapping
+     install/ap1_mapping`.
+   - **Once, when this package changed from CMake to Python:** `rm -rf
+     build/ap1_mapping install/ap1_mapping` before building it.
+   - **In `rosbox-amd64`** (CARLA recording, shares this workspace): build **only**
+     `colcon build --packages-select ap1_mapping`. A full `colcon build` there
+     would replace the arm64 LIO-SAM in the shared `install/` with amd64 programs.
 2. Install the CARLA client and the recorder's packages:
    ```bash
-   python3 -m pip install -r src/mapping/simulation/requirements.txt --break-system-packages
+   python3 -m pip install -r src/mapping/ap1_mapping/simulation/requirements.txt --break-system-packages
    ```
 3. For checking the map: `pip install evo --break-system-packages` (error vs
    ground truth), `sudo apt install pcl-tools` (`pcl_viewer`), and optionally
    [CloudCompare](https://www.cloudcompare.org/) on Windows.
 4. CARLA on Windows, scripts in WSL: turn on mirrored networking. See
-   [simulation/recorder/README.md](simulation/recorder/README.md), "Recording a raw bag".
+   [ap1_mapping/simulation/recorder/README.md](ap1_mapping/simulation/recorder/README.md), "Recording a raw bag".
 
 ## Start CARLA
 
@@ -59,11 +80,11 @@ stuck or drive somewhere unexpected. Ports 2000 and 2001 must be reachable.
 
 ## Run it
 
-From the repo root, with ROS and the workspace sourced (the script checks, it doesn't source them for you):
+From any folder, with ROS and the workspace sourced (the tools check, they don't source them for you):
 
 ```bash
 source /opt/ros/jazzy/setup.bash && source install/setup.bash
-src/mapping/map_generation/map_carla.py --map Town01 --short
+ros2 run ap1_mapping map_carla --map Town01 --short
 ```
 
 The script checks your setup, records a closed loop, filters it to the kart's
@@ -76,13 +97,13 @@ The raw and filtered bags go to the recordings folder, `~/WEAP/bags/carla/`
 To map a bag you already recorded, from CARLA or the kart (CARLA not needed):
 
 ```bash
-src/mapping/map_generation/map_bag.py --bag carla/<name>_filtered
-src/mapping/map_generation/map_bag.py --bag kart/<name> --mounts src/mapping/config/mounts_kart.yaml
+ros2 run ap1_mapping map_bag --bag carla/<name>_filtered
+ros2 run ap1_mapping map_bag --bag kart/<name> --mounts $(ros2 pkg prefix ap1_mapping)/share/ap1_mapping/config/mounts_kart.yaml
 ```
 
 `--bag` is a path or a name inside `~/WEAP/bags`. What a kart bag must contain,
 and why the mounts come from a YAML file instead of the bag: see
-[map_generation/README.md](map_generation/README.md).
+[ap1_mapping/map_generation/README.md](ap1_mapping/map_generation/README.md).
 `--dry-run` prints the commands without running them.
 
 **Towns:** Town01 works. **Town02 crashes CARLA 0.9.16** at the same spot every
@@ -176,7 +197,7 @@ before writing, so use a new one each time.
 
 ## Options
 
-`map_carla.py` options (`map_bag.py` shares `--params`, `--mounts`, `--rate`, `--paper-imu`, `--out`, `--dry-run`):
+`map_carla` options (`map_bag` shares `--params`, `--mounts`, `--rate`, `--paper-imu`, `--out`, `--dry-run`):
 
 | Option | Default | Use it when |
 |---|---|---|
@@ -186,8 +207,8 @@ before writing, so use a new one each time.
 | `--paper-imu` | off | LIO-SAM's IMU node dies or the path flies off (uses the paper's IMU noise instead of the CV7 values) |
 | `--rate R` | 0.5 | slower if LIO-SAM falls behind |
 | `--host <host>` | `$CARLA_HOST` or `localhost` | CARLA runs on another machine (e.g. a desktop when a laptop struggles) |
-| `--params <yaml>` | `src/mapping/config/lio_sam_carla.yaml` | trying other LIO-SAM params |
-| `--mounts <yaml>` | `src/mapping/simulation/config/mounts.yaml` | other sensor mounts (used both to place the CARLA sensors and on `/tf_static` while mapping) |
+| `--params <yaml>` | the installed `config/lio_sam_carla.yaml` | trying other LIO-SAM params |
+| `--mounts <yaml>` | `src/mapping/ap1_mapping/simulation/config/mounts.yaml` | other sensor mounts (used both to place the CARLA sensors and on `/tf_static` while mapping) |
 | `--name <text>` | the town, e.g. `town01_short` | naming a run: bags `<date>_<time>_<text>_raw/_filtered`, map folder `<date>_<time>_<text>` |
 | `--bag-dir <dir>` | `~/WEAP/bags/carla` | keeping the bags somewhere else |
 | `--out <dir>` | `~/WEAP/maps` | saving runs somewhere else |
@@ -197,11 +218,13 @@ before writing, so use a new one each time.
 | Symptom | Fix |
 |---|---|
 | `workspace not built` / `lio_sam isn't built` | Do "Before the first run" above |
+| `Package 'ap1_mapping' not found` / `No executable found` | Build it (`colcon build --packages-select ap1_mapping`) and `source install/setup.bash`; a new command needs a rebuild even with `--symlink-install` |
+| `ROS 2 isn't sourced` / `can't import rclpy` | `source /opt/ros/jazzy/setup.bash && source install/setup.bash`; deactivate any venv (e.g. perception's) |
 | Route fails before driving | Try another `--spawn-point`; check the printed route length changes (nearby spawn points can give the same loop) |
 | CARLA "Fatal error" / "Pure virtual function being called" mid-drive | Town02 bug (see Towns). Use another town. Crash dumps: `%LOCALAPPDATA%\CarlaUE4\Saved\Crashes` |
 | `time-out ... waiting for the simulator` | CARLA crashed or froze. Restart CARLA (it may be stuck in synchronous mode) |
-| Recording stopped early ("is partial") | The bag is still usable for testing (no loop closure): `python3 src/mapping/simulation/filter_bag.py <raw> <filtered>`, then `map_bag.py --bag <filtered>` |
-| `LIO-SAM run FAILED`, `imuPreintegration` died, or `Large velocity` in the log | Rerun the same bag: `map_bag.py --paper-imu --bag carla/<name>_filtered` |
+| Recording stopped early ("is partial") | The bag is still usable for testing (no loop closure): `ros2 run ap1_mapping filter_bag <raw> <filtered>`, then `ros2 run ap1_mapping map_bag --bag <filtered>` |
+| `LIO-SAM run FAILED`, `imuPreintegration` died, or `Large velocity` in the log | Rerun the same bag: `ros2 run ap1_mapping map_bag --paper-imu --bag carla/<name>_filtered` |
 | `mapOptimization ... escalating to 'SIGTERM'` in `lio_sam.log` | Harmless: LIO-SAM's own save on shutdown (`savePCD: true`) was slow. The map was already saved |
 | Two paths in RViz, or an old run interfering | `pkill -f lio_sam_`, then check `ros2 node list` is empty |
 | Large evo error or a doubled map | Loop closure missed. Use a town with buildings |

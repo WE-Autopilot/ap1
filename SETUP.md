@@ -156,7 +156,7 @@ To test it on the LIO-SAM paper's Walking dataset:
 Start CARLA 0.9.16, source ROS and the workspace, then run:
 
 ```bash
-src/mapping/map_generation/map_carla.py --map Town01 --short
+ros2 run ap1_mapping map_carla --map Town01 --short
 ```
 
 See `src/mapping/README.md` for details.
@@ -187,7 +187,7 @@ How they connect: NDT gets its map from the loader over a service, not a topic. 
 
 #### Load the localization map
 
-The map `.pcd` isn't in git (too big). Point the launch at any `.pcd`, e.g. one from `map_carla.py`:
+The map `.pcd` isn't in git (too big). Point the launch at any `.pcd`, e.g. one from `ros2 run ap1_mapping map_carla`:
 
 ```bash
 ros2 launch ap1_localization map_loader.launch.py pointcloud_map:=<run>/results/map/GlobalMap.pcd

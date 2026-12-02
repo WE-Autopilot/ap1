@@ -13,7 +13,7 @@ With mounts_file:=<yaml>, it also publishes each sensor's mount on /tf_static
 come from the YAML instead of the bag. Play the bag with --exclude-topics
 /tf_static then, or the bag's copy competes with these. Without it, the mounts
 must come from the bag's /tf_static. Format (ROS axes, metres, degrees), as in
-src/mapping/simulation/config/mounts.yaml:
+src/mapping/ap1_mapping/simulation/config/mounts.yaml:
 
     lidar_link:
       xyz: [0.0, 0.0, 2.5]

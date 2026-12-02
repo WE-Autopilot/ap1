@@ -1,4 +1,4 @@
-"""Route planner and follower tests. Run: python3 -m pytest src/mapping/simulation/tests"""
+"""Route planner and follower tests. Run: python3 -m pytest src/mapping/ap1_mapping/simulation/tests"""
 import math
 from types import SimpleNamespace
 

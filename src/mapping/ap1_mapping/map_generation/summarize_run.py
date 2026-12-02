@@ -2,7 +2,7 @@
 """
 summarize_run.py · Print a quick summary of one mapping run.
 
-  Run:        src/mapping/map_generation/summarize_run.py <run folder>/results
+  Run:        ros2 run ap1_mapping summarize_run <run folder>/results
   Input:      a results/ folder from run_lio_sam.py
   Output:     printed only: LIO-SAM keyframes + path length, a rough start-vs-end
               gap, the ground truth's length (if there is one), each map's size

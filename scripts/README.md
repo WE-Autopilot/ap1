@@ -1,6 +1,6 @@
 # Scripts
 
-Mapping scripts moved to [src/mapping/map_generation/](../src/mapping/map_generation/README.md).
+Mapping scripts moved to [src/mapping/ap1_mapping/map_generation/](../src/mapping/ap1_mapping/map_generation/README.md).
 
 ## Other
 

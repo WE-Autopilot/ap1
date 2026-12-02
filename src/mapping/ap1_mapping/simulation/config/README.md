@@ -1,4 +1,4 @@
-[simulation](../README.md) · [recorder](../recorder/README.md) · [filter](../FILTER.md) · [common](../common/README.md) · **config** · [tests](../tests/README.md)
+[simulation](../README.md) · [recorder](../recorder/README.md) · [filter](../FILTER.md) · [common](../common/README.md) · **config** · [tests](../../../test/README.md)
 
 # Config
 

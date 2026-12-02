@@ -1,5 +1,5 @@
 """
-lib/preflight.py · Setup checks to run before anything slow.
+preflight.py · Setup checks to run before anything slow.
 
   Use:        from ap1_mapping.map_generation.preflight import require_ros, require_pkg
               require_ros()

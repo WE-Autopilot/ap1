@@ -1,19 +1,21 @@
 # Map generation
 
-[mapping](../README.md) · [simulation](../simulation/README.md) · **map_generation**
+[mapping](../../README.md) · [simulation](../simulation/README.md) · **map_generation**
 
-Bag in, map out, for CARLA and kart bags alike. Run from the repo root with ROS
-and the workspace sourced (the scripts check, they don't source for you).
+Bag in, map out, for CARLA and kart bags alike. Each tool is a `ros2 run
+ap1_mapping <name>` command (installed by `setup.py`), usable from any folder
+with ROS and the workspace sourced (the tools check, they don't source for you).
+They start each other by module name (`python -m ap1_mapping.…`), never by file path.
 
-| Script | Does |
+| Command (module) | Does |
 |---|---|
-| `map_bag.py` | **Maps any recorded bag** (sim or real): LIO-SAM, map, trajectories, summary. `--bag` is a path or a name in the recordings folder |
-| `map_carla.py` | One command for a CARLA map: records and filters a drive into `~/WEAP/bags/carla/`, then maps it with `map_bag.py`. See [the mapping README](../README.md) |
-| `run_lio_sam.py` | Runs LIO-SAM on one bag and saves the map and trajectories ([below](#bag-replay-and-map-save-script)). `map_bag.py` calls it |
-| `summarize_run.py` | Prints keyframes, path lengths and map sizes for a run's `results/` folder. `map_bag.py` calls it |
-| `lib/preflight.py` | Shared checks before anything slow: `require_ros`, `require_pkg`, `require_python_module`, `warn_low_disk`, `stop_leftovers`, `wait_for_exit` |
+| `map_bag` (`map_bag.py`) | **Maps any recorded bag** (sim or real): LIO-SAM, map, trajectories, summary. `--bag` is a path or a name in the recordings folder |
+| `map_carla` (`map_carla.py`) | One command for a CARLA map: records and filters a drive into `~/WEAP/bags/carla/`, then maps it with `map_bag.py`. See [the mapping README](../../README.md) |
+| `run_lio_sam` (`run_lio_sam.py`) | Runs LIO-SAM on one bag and saves the map and trajectories ([below](#bag-replay-and-map-save-script)). `map_bag` calls it |
+| `summarize_run` (`summarize_run.py`) | Prints keyframes, path lengths and map sizes for a run's `results/` folder. `map_bag.py` calls it |
+| (`preflight.py`, a module) | Shared checks before anything slow: `require_ros`, `require_pkg`, `require_python_module`, `warn_low_disk`, `stop_leftovers`, `wait_for_exit` |
 
-Tests: `python3 -m pytest src/mapping/map_generation/tests` (the launch-file
+Tests: `cd src/mapping && python3 -m pytest test` (the launch-file
 tests run only with ROS sourced).
 
 ## Recordings folder
@@ -26,8 +28,9 @@ tests run only with ROS sourced).
 ```
 
 ```bash
-src/mapping/map_generation/map_bag.py --bag carla/2026-12-01_1430_town01_short_filtered
-src/mapping/map_generation/map_bag.py --bag kart/2026-12-05_campus --mounts src/mapping/config/mounts_kart.yaml
+ros2 run ap1_mapping map_bag --bag carla/2026-12-01_1430_town01_short_filtered
+ros2 run ap1_mapping map_bag --bag kart/2026-12-05_campus \
+    --mounts $(ros2 pkg prefix ap1_mapping)/share/ap1_mapping/config/mounts_kart.yaml
 ```
 
 Each run folder keeps the `lio_sam_params.yaml` and `mounts.yaml` it used,
@@ -46,8 +49,8 @@ the bag **without** its own `/tf_static`, so the YAML is the only source:
 
 | Setup | Mounts file |
 |---|---|
-| CARLA | `simulation/config/mounts.yaml` (also places the sensors in CARLA) |
-| Kart | `config/mounts_kart.yaml`: **placeholder `[est]` values**, replace with measured / CAD numbers |
+| CARLA | `ap1_mapping/simulation/config/mounts.yaml` (also places the sensors in CARLA; the default) |
+| Kart | `config/mounts_kart.yaml` (installed to `share/ap1_mapping/config/`): **placeholder `[est]` values**, replace with measured / CAD numbers |
 
 LIO-SAM's params repeat the mounts as `extrinsicTrans` / `extrinsicRot` (the
 IMU's position in the LiDAR frame): update them by hand when the mounts change.
@@ -87,7 +90,7 @@ trajectory files to the specified output directory.
 
 Example use A (Paper dataset):
 ```bash
-python3 src/mapping/map_generation/run_lio_sam.py \
+ros2 run ap1_mapping run_lio_sam \
     --bag <path>/paper_dataset \
     --params <path>/config/params.yaml \
     --rate 0.5 \
@@ -96,12 +99,12 @@ python3 src/mapping/map_generation/run_lio_sam.py \
 
 Example use B (CARLA filtered bag, mounts from a YAML file instead of the bag):
 ```bash
-python3 src/mapping/map_generation/run_lio_sam.py \
+ros2 run ap1_mapping run_lio_sam \
     --bag <path>/<bag>_filtered \
     --params src/mapping/config/lio_sam_carla.yaml \
     --launch-pkg ap1_mapping \
     --launch-file lio_sam_carla.launch.py \
-    --mounts src/mapping/simulation/config/mounts.yaml \
+    --mounts src/mapping/ap1_mapping/simulation/config/mounts.yaml \
     --rate 0.5 \
     --output <path>/results \
     --ground-truth

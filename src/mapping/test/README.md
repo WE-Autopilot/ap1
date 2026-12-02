@@ -1,16 +1,18 @@
-[simulation](../README.md) · [recorder](../recorder/README.md) · [filter](../FILTER.md) · [common](../common/README.md) · [config](../config/README.md) · **tests**
+[simulation](../ap1_mapping/simulation/README.md) · [recorder](../ap1_mapping/simulation/recorder/README.md) · [filter](../ap1_mapping/simulation/FILTER.md) · [common](../ap1_mapping/simulation/common/README.md) · [config](../ap1_mapping/simulation/config/README.md) · [map_generation](../ap1_mapping/map_generation/README.md) · **tests**
 
 # Tests
 
 ```bash
-python3 -m pytest src/mapping/simulation/tests
+cd src/mapping && python3 -m pytest test
 ```
 
-No CARLA or ROS needed. [conftest.py](conftest.py) puts `simulation/` on the
-import path, as running a script from there does, so tests import
-`common.*`, `recorder.*` and `record_bag` the same way the scripts do.
+Run from `src/mapping/` so `ap1_mapping` is importable straight from the source
+(`python3 -m` puts the current folder on the import path); no build needed. No
+CARLA needed. The launch-file tests run only with ROS sourced (skipped otherwise).
 
 | File | Covers |
 |---|---|
-| [test_route.py](test_route.py) | the road graph, loop planner and follower (`recorder/route.py`) |
+| [test_route.py](test_route.py) | the road graph, loop planner and follower (`simulation/recorder/route.py`) |
 | [test_recording_settings.py](test_recording_settings.py) | `recording.yaml` + flag overrides, sensor/mount config checks, CARLA version matching, lidar attributes |
+| [test_map_bag.py](test_map_bag.py) | `map_bag`: bag lookup in the recordings folder, ground-truth detection, the LIO-SAM command, the shipped mounts files |
+| [test_launch_mounts.py](test_launch_mounts.py) | the launch file's mounts YAML → `static_transform_publisher` arguments (needs ROS) |

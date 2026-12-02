@@ -89,7 +89,7 @@ def check_inputs(params, mounts):
         die(f'mounts file not found: {mounts}')
     data = yaml.safe_load(mounts.read_text())
     if not isinstance(data, dict) or not data:
-        die(f'{mounts}: expected one entry per sensor frame (see src/mapping/simulation/config/mounts.yaml)')
+        die(f'{mounts}: expected one entry per sensor frame (see src/mapping/ap1_mapping/simulation/config/mounts.yaml)')
 
 
 def add_map_args(p):
