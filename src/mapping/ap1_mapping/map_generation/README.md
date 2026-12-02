@@ -10,9 +10,9 @@ They start each other by module name (`python -m ap1_mapping.…`), never by fil
 | Command (module) | Does |
 |---|---|
 | `map_bag` (`map_bag.py`) | **Maps any recorded bag** (sim or real): LIO-SAM, map, trajectories, summary. `--bag` is a path or a name in the recordings folder |
-| `map_carla` (`map_carla.py`) | One command for a CARLA map: records and filters a drive into `~/WEAP/bags/carla/`, then maps it with `map_bag.py`. See [the mapping README](../../README.md) |
+| `map_carla` (`map_carla.py`) | One command for a CARLA map: records and filters a drive into `~/WEAP/bags/carla/`, then maps it with `map_bag`. See [the mapping README](../../README.md) |
 | `run_lio_sam` (`run_lio_sam.py`) | Runs LIO-SAM on one bag and saves the map and trajectories ([below](#bag-replay-and-map-save-script)). `map_bag` calls it |
-| `summarize_run` (`summarize_run.py`) | Prints keyframes, path lengths and map sizes for a run's `results/` folder. `map_bag.py` calls it |
+| `summarize_run` (`summarize_run.py`) | Prints keyframes, path lengths and map sizes for a run's `results/` folder. `map_bag` calls it |
 | (`preflight.py`, a module) | Shared checks before anything slow: `require_ros`, `require_pkg`, `require_python_module`, `warn_low_disk`, `stop_leftovers`, `wait_for_exit` |
 
 Tests: `cd src/mapping && python3 -m pytest test` (the launch-file
@@ -39,7 +39,7 @@ Each run folder keeps the `lio_sam_params.yaml` and `mounts.yaml` it used,
 ## Sensor mounts come from a YAML file, not the bag
 
 LIO-SAM needs where each sensor sits on the kart (`base_link -> lidar_link`,
-`base_link -> imu_link`) on `/tf_static`. `map_bag.py --mounts <yaml>` has the
+`base_link -> imu_link`) on `/tf_static`. `map_bag --mounts <yaml>` has the
 launch file publish them (one `static_transform_publisher` per entry) and plays
 the bag **without** its own `/tf_static`, so the YAML is the only source:
 
@@ -57,7 +57,7 @@ IMU's position in the LiDAR frame): update them by hand when the mounts change.
 
 ## Kart bag contract
 
-What a bag recorded on the kart needs so `map_bag.py` can map it:
+What a bag recorded on the kart needs so `map_bag` can map it:
 
 | Requirement | Why |
 |---|---|
@@ -67,19 +67,19 @@ What a bag recorded on the kart needs so `map_bag.py` can map it:
 | Start and end standing still for a couple of seconds | IMU initialisation |
 | A closed loop (end where you started) | Loop closure, and a meaningful end-to-end check |
 | `/tf_static` **not** required | Mounts come from `config/mounts_kart.yaml` |
-| No ground truth needed | `map_bag.py` skips the comparison when there's no `/ground_truth/odometry` |
+| No ground truth needed | `map_bag` skips the comparison when there's no `/ground_truth/odometry` |
 
 The kart also needs its own LIO-SAM params (`config/lio_sam_kart.yaml`, not
 written yet): same structure as `lio_sam_carla.yaml`, with the kart's
 extrinsics, gravity and ranges. Pass it with `--params`.
 
-Kart bags go straight to `map_bag.py`; there's no `map_kart.py`, because the
+Kart bags go straight to `map_bag`; there's no `map_kart`, because the
 kart has no record + filter step (its drivers already publish ICD topics).
 
 **To do, once the kart's drivers and bringup run:**
 - a kart recording helper (e.g. `record_kart.py`): `ros2 bag record` of exactly
   the contract's topics into `~/WEAP/bags/kart/<date>_<name>`;
-- a `--setup kart` shortcut on `map_bag.py` that picks `lio_sam_kart.yaml` and
+- a `--setup kart` shortcut on `map_bag` that picks `lio_sam_kart.yaml` and
   `mounts_kart.yaml`, once the kart params exist.
 
 ## Bag Replay and Map Save script 
@@ -101,10 +101,10 @@ Example use B (CARLA filtered bag, mounts from a YAML file instead of the bag):
 ```bash
 ros2 run ap1_mapping run_lio_sam \
     --bag <path>/<bag>_filtered \
-    --params src/mapping/config/lio_sam_carla.yaml \
+    --params $(ros2 pkg prefix ap1_mapping)/share/ap1_mapping/config/lio_sam_carla.yaml \
     --launch-pkg ap1_mapping \
     --launch-file lio_sam_carla.launch.py \
-    --mounts src/mapping/ap1_mapping/simulation/config/mounts.yaml \
+    --mounts src/mapping/ap1_mapping/simulation/config/mounts.yaml \   # from the repo root
     --rate 0.5 \
     --output <path>/results \
     --ground-truth

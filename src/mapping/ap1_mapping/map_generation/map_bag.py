@@ -5,8 +5,8 @@ map_bag.py · Map ANY recorded bag (CARLA or kart) with LIO-SAM.
   Run:        ros2 run ap1_mapping map_bag --bag <name or path> [options]
   Examples:   ros2 run ap1_mapping map_bag --bag carla/2026-12-01_1430_town01_short_filtered
               ros2 run ap1_mapping map_bag --bag kart/2026-12-05_campus \
-                  --params src/mapping/config/lio_sam_kart.yaml \
-                  --mounts src/mapping/config/mounts_kart.yaml
+                  --params <kart LIO-SAM params> \
+                  --mounts $(ros2 pkg prefix ap1_mapping)/share/ap1_mapping/config/mounts_kart.yaml
   Input:      a rosbag2 folder: a path, or a name inside ~/WEAP/bags ($AP1_BAGS)
   Output:     ~/WEAP/maps/<date>_<time>_<bag name>/
                 lio_sam_params.yaml, mounts.yaml   what this run used
@@ -220,6 +220,14 @@ def map_run(run_dir, bag, rate, ground_truth, step=''):
 # ---------- main ----------
 
 def main(argv=None):
+    """Entry point (ros2 run calls this directly): Ctrl+C exits quietly with 130."""
+    try:
+        _main(argv)
+    except KeyboardInterrupt:
+        sys.exit(130)
+
+
+def _main(argv=None):
     p = argparse.ArgumentParser(description='Run LIO-SAM on a recorded bag (sim or real) and save the map.')
     p.add_argument('--bag', required=True,
                    help=f'bag folder: a path, or a name inside {BAGS_ROOT} (e.g. kart/<name>)')
@@ -248,7 +256,4 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
-    try:
-        main()
-    except KeyboardInterrupt:
-        sys.exit(130)
+    main()

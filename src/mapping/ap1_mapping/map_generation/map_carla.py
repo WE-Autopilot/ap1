@@ -33,6 +33,14 @@ MIN_DISK_GB = 20
 
 
 def main(argv=None):
+    """Entry point (ros2 run calls this directly): Ctrl+C exits quietly with 130."""
+    try:
+        _main(argv)
+    except KeyboardInterrupt:
+        sys.exit(130)
+
+
+def _main(argv=None):
     p = argparse.ArgumentParser(description='Record a CARLA drive, filter it, and map it with LIO-SAM.')
     p.add_argument('--map', required=True, help='CARLA map to drive, e.g. Town01 (CARLA must be running)')
     p.add_argument('--short', action='store_true', help='smallest closed loop through the spawn point (much faster)')
@@ -102,7 +110,4 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
-    try:
-        main()
-    except KeyboardInterrupt:
-        sys.exit(130)
+    main()

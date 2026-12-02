@@ -43,11 +43,14 @@ any folder once the workspace is sourced.
    ```
    It imports LIO-SAM, patches it for Jazzy, installs dependencies and runs
    `colcon build`. After that, rebuild from the repo root.
+   - **Build style:** the team builds **plain** (as `ap1_setup.sh` does) until the
+     Docker setup switches the dev container to `--symlink-install`. Keep using
+     whichever style your workspace was first built with (if you followed
+     `SETUP.md` step 4's `--symlink-install`, stay with it).
    - **After editing the mapping code:** `colcon build --packages-select ap1_mapping`
      (a plain build installs a copy, so edits only count after rebuilding).
    - **Or build it with `--symlink-install`** so edits to existing files count
-     immediately (new files or commands still need a rebuild). Pick one style
-     and stick to it: switching a package between plain and symlink fails
+     immediately (new files or commands still need a rebuild). Switching a package between plain and symlink fails
      (`existing path cannot be removed`) until you `rm -rf build/ap1_mapping
      install/ap1_mapping`.
    - **Once, when this package changed from CMake to Python:** `rm -rf
@@ -208,7 +211,7 @@ before writing, so use a new one each time.
 | `--rate R` | 0.5 | slower if LIO-SAM falls behind |
 | `--host <host>` | `$CARLA_HOST` or `localhost` | CARLA runs on another machine (e.g. a desktop when a laptop struggles) |
 | `--params <yaml>` | the installed `config/lio_sam_carla.yaml` | trying other LIO-SAM params |
-| `--mounts <yaml>` | `src/mapping/ap1_mapping/simulation/config/mounts.yaml` | other sensor mounts (used both to place the CARLA sensors and on `/tf_static` while mapping) |
+| `--mounts <yaml>` | the CARLA car's mounts (`ap1_mapping/simulation/config/mounts.yaml`, installed with the code: after editing it, rebuild unless you use `--symlink-install`) | other sensor mounts (used both to place the CARLA sensors and on `/tf_static` while mapping) |
 | `--name <text>` | the town, e.g. `town01_short` | naming a run: bags `<date>_<time>_<text>_raw/_filtered`, map folder `<date>_<time>_<text>` |
 | `--bag-dir <dir>` | `~/WEAP/bags/carla` | keeping the bags somewhere else |
 | `--out <dir>` | `~/WEAP/maps` | saving runs somewhere else |
@@ -217,7 +220,7 @@ before writing, so use a new one each time.
 
 | Symptom | Fix |
 |---|---|
-| `workspace not built` / `lio_sam isn't built` | Do "Before the first run" above |
+| `lio_sam isn't built` / `ap1_mapping isn't built` | Do "Before the first run" above |
 | `Package 'ap1_mapping' not found` / `No executable found` | Build it (`colcon build --packages-select ap1_mapping`) and `source install/setup.bash`; a new command needs a rebuild even with `--symlink-install` |
 | `ROS 2 isn't sourced` / `can't import rclpy` | `source /opt/ros/jazzy/setup.bash && source install/setup.bash`; deactivate any venv (e.g. perception's) |
 | Route fails before driving | Try another `--spawn-point`; check the printed route length changes (nearby spawn points can give the same loop) |

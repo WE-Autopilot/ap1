@@ -20,6 +20,12 @@
   <exec_depend>tf2_msgs</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
+  <!-- ROS command-line tools the code runs as subprocesses (not imported) -->
+  <exec_depend>ros2launch</exec_depend>
+  <exec_depend>ros2bag</exec_depend>
+  <exec_depend>ros2service</exec_depend>
+  <exec_depend>ros2pkg</exec_depend>
+  <exec_depend>rosbag2_storage_mcap</exec_depend>
   <!-- The CARLA client (carla) has no rosdep key: pip install -r ap1_mapping/simulation/requirements.txt -->
 
   <!-- Runtime: launch/lio_sam_carla.launch.py -->

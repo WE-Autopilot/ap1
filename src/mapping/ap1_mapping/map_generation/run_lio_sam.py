@@ -48,7 +48,7 @@ Example #2 (for CARLA filtered bags; add --mounts <yaml> to publish the sensor
 mounts from a file instead of the bag's /tf_static):
 ros2 run ap1_mapping run_lio_sam \
     --bag <path>/<bag>_filtered \
-    --params src/mapping/config/lio_sam_carla.yaml \
+    --params $(ros2 pkg prefix ap1_mapping)/share/ap1_mapping/config/lio_sam_carla.yaml \
     --launch-pkg ap1_mapping \
     --launch-file lio_sam_carla.launch.py \
     --rate 0.5 \

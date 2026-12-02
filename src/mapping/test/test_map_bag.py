@@ -75,3 +75,27 @@ def test_default_mounts_is_package_data():
     # found next to the code (works from source and installed), not via a src/ path
     assert map_bag.DEFAULT_MOUNTS == pathlib.Path(sensor_config.CONFIG_DIR) / 'mounts.yaml'
     assert map_bag.DEFAULT_MOUNTS.is_file()
+
+
+def test_ctrl_c_exits_130_under_ros2_run(monkeypatch, tmp_path):
+    # ros2 run calls main() directly (no __main__ block), so main() itself must turn Ctrl+C into 130
+    monkeypatch.setattr(map_bag, 'share_dir', lambda: tmp_path)
+
+    def interrupted(*args, **kwargs):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(map_bag, 'resolve_bag', interrupted)
+    with pytest.raises(SystemExit) as exit_:
+        map_bag.main(['--bag', 'x'])
+    assert exit_.value.code == 130
+
+
+def test_map_carla_ctrl_c_exits_130(monkeypatch, tmp_path):
+    from ap1_mapping.map_generation import map_carla
+    monkeypatch.setattr(map_bag, 'share_dir', lambda: tmp_path)
+
+    def interrupted(*args, **kwargs):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(map_carla, 'check_inputs', interrupted)
+    with pytest.raises(SystemExit) as exit_:
+        map_carla.main(['--map', 'Town01'])
+    assert exit_.value.code == 130
