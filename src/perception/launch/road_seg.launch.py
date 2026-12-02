@@ -73,7 +73,7 @@ def generate_launch_description():
         if site_packages else []
     )
 
-    default_device = {'1': 'tensorrt', '0': 'cpu'}.get(os.environ.get('AP1_GPU'), 'auto')
+    default_device = {'1': 'cuda', '0': 'cpu'}.get(os.environ.get('AP1_GPU'), 'auto')
 
     args = [
         DeclareLaunchArgument(
@@ -81,7 +81,7 @@ def generate_launch_description():
             description='Path to a road segmentation .onnx model; empty uses the one installed with the package'),
         DeclareLaunchArgument(
             'device', default_value=default_device,
-            description="'tensorrt' or 'cuda' (fail if unavailable), 'cpu', or 'auto' (fastest available)"),
+            description="'cuda' (fail if unavailable), 'cpu', or 'auto' (CUDA if available, else CPU)"),
     ]
 
     return LaunchDescription(args + env_actions + [OpaqueFunction(function=_road_seg_node)])
