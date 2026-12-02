@@ -25,8 +25,8 @@ import pathlib
 import re
 import sys
 
-from lib.preflight import die, require_python_module, warn_low_disk
-from map_bag import (BAGS_ROOT, GROUND_TRUTH_TOPIC, MAPPING, add_map_args, bag_topics,
+from ap1_mapping.map_generation.preflight import die, require_python_module, warn_low_disk
+from ap1_mapping.map_generation.map_bag import (BAGS_ROOT, GROUND_TRUTH_TOPIC, MAPPING, add_map_args, bag_topics,
                      check_inputs, lio_command, map_run, new_run_dir, ros_checks, run, setup_run)
 
 MIN_DISK_GB = 20
@@ -65,7 +65,7 @@ def main(argv=None):
             die(f'{path} already exists; wait a minute or use --bag-dir')
 
     # The same mounts file places the sensors in CARLA and is published during mapping.
-    record = [sys.executable, str(MAPPING / 'simulation/record_bag.py'), '--map', args.map,
+    record = [sys.executable, str(MAPPING / 'ap1_mapping/simulation/record_bag.py'), '--map', args.map,
               '--host', args.host, '--out', str(raw), '--mounts', str(mounts), '--filter']
     if args.short:
         record.append('--short')
@@ -84,7 +84,7 @@ def main(argv=None):
     # ---------- checks, before anything slow ----------
     ros_checks()
     require_python_module('carla', 'CARLA client missing: python3 -m pip install '
-                          f'-r {MAPPING}/simulation/requirements.txt --break-system-packages')
+                          f'-r {MAPPING}/ap1_mapping/simulation/requirements.txt --break-system-packages')
     bag_dir.mkdir(parents=True, exist_ok=True)
     warn_low_disk(bag_dir, MIN_DISK_GB)
 

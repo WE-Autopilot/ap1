@@ -1,7 +1,7 @@
 """map_bag.py input handling. Run: python3 -m pytest src/mapping/map_generation/tests"""
 import pytest
 
-import map_bag
+from ap1_mapping.map_generation import map_bag
 
 METADATA = """rosbag2_bagfile_information:
   topics_with_message_count:

@@ -4,7 +4,7 @@ from datetime import date
 
 import numpy as np
 
-from common.carla_frames import (MAP_FRAME, ODOM_TOPIC, VEHICLE_FRAME, body_rate, ns_to_stamp,
+from ap1_mapping.simulation.common.carla_frames import (MAP_FRAME, ODOM_TOPIC, VEHICLE_FRAME, body_rate, ns_to_stamp,
                                  quat_from_rpy, ros_pose, rot_matrix, topic_metadata)
 
 

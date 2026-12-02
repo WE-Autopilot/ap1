@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from recorder.route import (Edge, RouteFollower, length, map_edges, nearest_edge, plan_route,
+from ap1_mapping.simulation.recorder.route import (Edge, RouteFollower, length, map_edges, nearest_edge, plan_route,
                             vehicle_geometry)
 
 

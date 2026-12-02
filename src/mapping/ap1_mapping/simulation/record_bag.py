@@ -26,13 +26,13 @@ import queue
 import subprocess
 import sys
 
-from common.sensor_config import (CONFIG_DIR, DEFAULT_IMUS, DEFAULT_LIDARS, ConfigError, INT, NUM,
+from ap1_mapping.simulation.common.sensor_config import (CONFIG_DIR, DEFAULT_IMUS, DEFAULT_LIDARS, ConfigError, INT, NUM,
                                   STR, check_keys, load, require)
-from recorder.bag_writer import BagWriter, bag_base
-from recorder.carla_connection import connect, open_world
-from recorder.carla_sensors import (DEFAULT_MOUNTS, IMU_ATTRIBUTES, attach_sensor,
+from ap1_mapping.simulation.recorder.bag_writer import BagWriter, bag_base
+from ap1_mapping.simulation.recorder.carla_connection import connect, open_world
+from ap1_mapping.simulation.recorder.carla_sensors import (DEFAULT_MOUNTS, IMU_ATTRIBUTES, attach_sensor,
                                     lidar_attributes, load_configs)
-from recorder.route import (RouteFollower, length, map_edges, nearest_edge, plan_route,
+from ap1_mapping.simulation.recorder.route import (RouteFollower, length, map_edges, nearest_edge, plan_route,
                             vehicle_geometry)
 
 DEFAULT_RECORDING = os.path.join(CONFIG_DIR, 'recording.yaml')

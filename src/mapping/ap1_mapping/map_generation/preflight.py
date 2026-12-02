@@ -1,7 +1,7 @@
 """
 lib/preflight.py · Setup checks to run before anything slow.
 
-  Use:        from lib.preflight import require_ros, require_pkg
+  Use:        from ap1_mapping.map_generation.preflight import require_ros, require_pkg
               require_ros()
               require_pkg('lio_sam', "lio_sam isn't built (see SETUP.md, LIO-SAM)")
   Provides:   die, require_ros, require_pkg, require_python_module,

@@ -9,7 +9,7 @@ import pytest
 pytest.importorskip('launch_ros')
 pytest.importorskip('ament_index_python')
 
-LAUNCH = pathlib.Path(__file__).resolve().parents[2] / 'launch' / 'lio_sam_carla.launch.py'
+LAUNCH = pathlib.Path(__file__).resolve().parents[1] / 'launch' / 'lio_sam_carla.launch.py'
 spec = importlib.util.spec_from_file_location('lio_sam_carla_launch', LAUNCH)
 launch = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(launch)
@@ -26,7 +26,7 @@ def test_mount_args_converts_degrees_and_names_frames():
 
 def test_load_mounts_reads_shipped_files():
     mapping = LAUNCH.parents[1]
-    for path in (mapping / 'simulation/config/mounts.yaml', mapping / 'config/mounts_kart.yaml'):
+    for path in (mapping / 'ap1_mapping/simulation/config/mounts.yaml', mapping / 'config/mounts_kart.yaml'):
         mounts = launch.load_mounts(path)
         assert {'lidar_link', 'imu_link'} <= set(mounts)
 

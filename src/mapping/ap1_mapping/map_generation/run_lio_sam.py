@@ -94,8 +94,8 @@ qos = QoSProfile(
 
 ROS_SETUP = Path("/opt/ros/jazzy/setup.bash")
 
-# AP1 workspace: this file is <ws>/src/mapping/map_generation/run_lio_sam.py
-AP1_WORKSPACE = Path(__file__).resolve().parents[3]
+# AP1 workspace: this file is <ws>/src/mapping/ap1_mapping/map_generation/run_lio_sam.py
+AP1_WORKSPACE = Path(__file__).resolve().parents[4]
 WORKSPACE_SETUP = AP1_WORKSPACE / "install/setup.bash"
 
 

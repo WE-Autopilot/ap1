@@ -4,11 +4,11 @@ import os
 import pytest
 import yaml
 
-from common.carla_frames import ODOM_TOPIC, VEHICLE_FRAME
-from common.sensor_config import DEFAULT_LIDARS, load
-from record_bag import DEFAULT_RECORDING, parse_args, recording_settings
-from recorder.carla_connection import versions_match
-from recorder.carla_sensors import lidar_attributes
+from ap1_mapping.simulation.common.carla_frames import ODOM_TOPIC, VEHICLE_FRAME
+from ap1_mapping.simulation.common.sensor_config import DEFAULT_LIDARS, load
+from ap1_mapping.simulation.record_bag import DEFAULT_RECORDING, parse_args, recording_settings
+from ap1_mapping.simulation.recorder.carla_connection import versions_match
+from ap1_mapping.simulation.recorder.carla_sensors import lidar_attributes
 
 
 def write_config(tmp_path, **changes):
@@ -66,7 +66,7 @@ def test_oversample_and_range_reach_the_lidar_attributes():
 
 
 def test_filter_defaults_use_the_shared_names(monkeypatch):
-    import filter_bag
+    from ap1_mapping.simulation import filter_bag
     seen = {}
     monkeypatch.setattr(filter_bag, 'filter_bag', lambda *a: seen.update(frame=a[5], odom=a[7]))
     monkeypatch.setattr('sys.argv', ['filter_bag.py', 'in', 'out'])
@@ -86,14 +86,14 @@ def test_version_check(client, server, same):
 
 def slow_imu(tmp_path, rate_hz=10.0):
     """The kart's IMU config at a lower rate, so only the lidar limits the tick."""
-    from common.sensor_config import DEFAULT_IMUS
+    from ap1_mapping.simulation.common.sensor_config import DEFAULT_IMUS
     path = tmp_path / 'imu.yaml'
     path.write_text(yaml.safe_dump({**load(DEFAULT_IMUS[0]), 'rate_hz': rate_hz}))
     return str(path)
 
 
 def test_tick_too_long_for_the_lidar_fails_before_recording(tmp_path):
-    from recorder.carla_sensors import DEFAULT_MOUNTS, load_configs
+    from ap1_mapping.simulation.recorder.carla_sensors import DEFAULT_MOUNTS, load_configs
     imu = slow_imu(tmp_path)
     load_configs(DEFAULT_LIDARS[0], imu, DEFAULT_MOUNTS, 0.05)   # half a 10 Hz rotation is fine
     with pytest.raises(SystemExit, match='tick_s 0.06 is too long'):
@@ -101,8 +101,8 @@ def test_tick_too_long_for_the_lidar_fails_before_recording(tmp_path):
 
 
 def test_missing_mount_names_the_mounts_file(tmp_path):
-    from recorder.carla_sensors import load_configs
-    from common.sensor_config import DEFAULT_IMUS
+    from ap1_mapping.simulation.recorder.carla_sensors import load_configs
+    from ap1_mapping.simulation.common.sensor_config import DEFAULT_IMUS
     mounts = tmp_path / 'mounts.yaml'
     mounts.write_text(yaml.safe_dump({'imu_link': {'xyz': [0, 0, 0], 'rpy': [0, 0, 0]}}))
     with pytest.raises(SystemExit, match=f'{mounts}: needs "lidar_link"'):

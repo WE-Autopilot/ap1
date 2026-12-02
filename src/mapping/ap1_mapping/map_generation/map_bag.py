@@ -34,15 +34,15 @@ import sys
 
 import yaml
 
-from lib.preflight import die, require_ros, require_pkg, stop_leftovers, wait_for_exit
-from summarize_run import summarize
+from ap1_mapping.map_generation.preflight import die, require_ros, require_pkg, stop_leftovers, wait_for_exit
+from ap1_mapping.map_generation.summarize_run import summarize
 
 HERE = pathlib.Path(__file__).resolve().parent    # map_generation/
-MAPPING = HERE.parent                              # src/mapping/ (the ap1_mapping package)
+MAPPING = HERE.parents[1]                          # src/mapping/ (the ap1_mapping package)
 BAGS_ROOT = pathlib.Path(os.environ.get('AP1_BAGS', '~/WEAP/bags')).expanduser()
 MAPS_ROOT = pathlib.Path('~/WEAP/maps').expanduser()
 DEFAULT_PARAMS = MAPPING / 'config/lio_sam_carla.yaml'
-DEFAULT_MOUNTS = MAPPING / 'simulation/config/mounts.yaml'
+DEFAULT_MOUNTS = MAPPING / 'ap1_mapping/simulation/config/mounts.yaml'
 GROUND_TRUTH_TOPIC = '/ground_truth/odometry'
 
 # LIO-SAM's 4 node processes, as a pgrep pattern (to clean up before and after a run).
