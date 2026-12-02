@@ -1,7 +1,12 @@
-"""map_bag.py input handling. Run: python3 -m pytest src/mapping/map_generation/tests"""
+"""map_bag.py input handling. Run from src/mapping: python3 -m pytest test"""
+import pathlib
+
 import pytest
 
 from ap1_mapping.map_generation import map_bag
+from ap1_mapping.simulation.common import sensor_config
+
+SRC = pathlib.Path(__file__).resolve().parents[1]   # src/mapping, the package source
 
 METADATA = """rosbag2_bagfile_information:
   topics_with_message_count:
@@ -54,11 +59,19 @@ def test_bag_without_metadata(tmp_path):
 
 def test_lio_command_passes_mounts_and_ground_truth(tmp_path):
     cmd = map_bag.lio_command(tmp_path / 'bag', tmp_path / 'run', 0.5, ground_truth=True)
+    assert cmd[1:3] == ['-m', 'ap1_mapping.map_generation.run_lio_sam']   # by module, not file path
     assert cmd[cmd.index('--mounts') + 1] == str(tmp_path / 'run' / 'mounts.yaml')
     assert '--ground-truth' in cmd
     assert '--ground-truth' not in map_bag.lio_command(tmp_path / 'bag', tmp_path / 'run', 0.5, False)
 
 
 def test_shipped_mounts_files_are_valid():
-    for mounts in (map_bag.DEFAULT_MOUNTS, map_bag.MAPPING / 'config' / 'mounts_kart.yaml'):
-        map_bag.check_inputs(map_bag.DEFAULT_PARAMS, mounts)   # exits on a bad file
+    params = SRC / 'config' / 'lio_sam_carla.yaml'          # source copy; installed one needs ROS
+    for mounts in (map_bag.DEFAULT_MOUNTS, SRC / 'config' / 'mounts_kart.yaml'):
+        map_bag.check_inputs(params, mounts)   # exits on a bad file
+
+
+def test_default_mounts_is_package_data():
+    # found next to the code (works from source and installed), not via a src/ path
+    assert map_bag.DEFAULT_MOUNTS == pathlib.Path(sensor_config.CONFIG_DIR) / 'mounts.yaml'
+    assert map_bag.DEFAULT_MOUNTS.is_file()

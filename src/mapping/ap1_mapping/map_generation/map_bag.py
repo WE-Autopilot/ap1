@@ -2,9 +2,9 @@
 """
 map_bag.py · Map ANY recorded bag (CARLA or kart) with LIO-SAM.
 
-  Run:        src/mapping/map_generation/map_bag.py --bag <name or path> [options]
-  Examples:   map_bag.py --bag carla/2026-12-01_1430_town01_short_filtered
-              map_bag.py --bag kart/2026-12-05_campus \
+  Run:        ros2 run ap1_mapping map_bag --bag <name or path> [options]
+  Examples:   ros2 run ap1_mapping map_bag --bag carla/2026-12-01_1430_town01_short_filtered
+              ros2 run ap1_mapping map_bag --bag kart/2026-12-05_campus \
                   --params src/mapping/config/lio_sam_kart.yaml \
                   --mounts src/mapping/config/mounts_kart.yaml
   Input:      a rosbag2 folder: a path, or a name inside ~/WEAP/bags ($AP1_BAGS)
@@ -12,8 +12,9 @@ map_bag.py · Map ANY recorded bag (CARLA or kart) with LIO-SAM.
                 lio_sam_params.yaml, mounts.yaml   what this run used
                 run.log                            everything printed
                 results/                           map (.pcd), trajectories (.tum), lio_sam.log
-  Calls:      run_lio_sam.py (LIO-SAM on the bag), summarize_run.py (the summary)
-  Called by:  you; map_carla.py imports setup_run() and map_run()
+  Calls:      ap1_mapping.map_generation.run_lio_sam (LIO-SAM on the bag, via python -m),
+              summarize_run.summarize() (the summary)
+  Called by:  you; map_carla imports setup_run() and map_run()
   Needs:      ROS 2 + the workspace sourced (checked, not done for you)
   More:       map_generation/README.md (recordings folder, kart bag contract)
 
@@ -36,13 +37,12 @@ import yaml
 
 from ap1_mapping.map_generation.preflight import die, require_ros, require_pkg, stop_leftovers, wait_for_exit
 from ap1_mapping.map_generation.summarize_run import summarize
+from ap1_mapping.simulation.common.sensor_config import CONFIG_DIR
 
-HERE = pathlib.Path(__file__).resolve().parent    # map_generation/
-MAPPING = HERE.parents[1]                          # src/mapping/ (the ap1_mapping package)
 BAGS_ROOT = pathlib.Path(os.environ.get('AP1_BAGS', '~/WEAP/bags')).expanduser()
 MAPS_ROOT = pathlib.Path('~/WEAP/maps').expanduser()
-DEFAULT_PARAMS = MAPPING / 'config/lio_sam_carla.yaml'
-DEFAULT_MOUNTS = MAPPING / 'ap1_mapping/simulation/config/mounts.yaml'
+# The CARLA car's mounts: package data next to the simulation code (works from source and installed).
+DEFAULT_MOUNTS = pathlib.Path(CONFIG_DIR) / 'mounts.yaml'
 GROUND_TRUTH_TOPIC = '/ground_truth/odometry'
 
 # LIO-SAM's 4 node processes, as a pgrep pattern (to clean up before and after a run).
@@ -54,6 +54,16 @@ PAPER_IMU = {'imuAccNoise': '3.99e-3', 'imuGyrNoise': '1.56e-3',
 
 
 # ---------- inputs ----------
+
+def share_dir():
+    """ap1_mapping's installed share/ folder (launch files, LIO-SAM params)."""
+    try:
+        from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
+        return pathlib.Path(get_package_share_directory('ap1_mapping'))
+    except (ImportError, PackageNotFoundError):
+        die("can't find the installed ap1_mapping package: build it (colcon build --packages-select "
+            "ap1_mapping) and source install/setup.bash")
+
 
 def resolve_bag(arg, root=BAGS_ROOT):
     """A bag folder from a path, or from a name inside the recordings folder."""
@@ -84,8 +94,8 @@ def check_inputs(params, mounts):
 
 def add_map_args(p):
     """Options shared by map_bag.py and map_carla.py."""
-    p.add_argument('--params', type=pathlib.Path, default=DEFAULT_PARAMS,
-                   help='LIO-SAM params (default: config/lio_sam_carla.yaml)')
+    p.add_argument('--params', type=pathlib.Path, default=share_dir() / 'config/lio_sam_carla.yaml',
+                   help='LIO-SAM params (default: ap1_mapping\'s config/lio_sam_carla.yaml)')
     p.add_argument('--mounts', type=pathlib.Path, default=DEFAULT_MOUNTS,
                    help='sensor mounts, published on /tf_static (default: the CARLA car\'s, '
                         'simulation/config/mounts.yaml)')
@@ -98,7 +108,7 @@ def add_map_args(p):
 
 
 def lio_command(bag, run_dir, rate, ground_truth):
-    cmd = [sys.executable, str(HERE / 'run_lio_sam.py'), '--bag', str(bag),
+    cmd = [sys.executable, '-m', 'ap1_mapping.map_generation.run_lio_sam', '--bag', str(bag),
            '--params', str(run_dir / 'lio_sam_params.yaml'), '--mounts', str(run_dir / 'mounts.yaml'),
            '--launch-pkg', 'ap1_mapping', '--launch-file', 'lio_sam_carla.launch.py',
            '--rate', str(rate), '--output', str(run_dir / 'results')]

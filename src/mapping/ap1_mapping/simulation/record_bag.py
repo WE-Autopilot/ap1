@@ -264,8 +264,7 @@ def main():
     print(f'Done: {raw}')
 
     if args.filter:
-        here = os.path.dirname(os.path.abspath(__file__))
-        cmd = [sys.executable, os.path.join(here, 'filter_bag.py'), raw, filtered,
+        cmd = [sys.executable, '-m', 'ap1_mapping.simulation.filter_bag', raw, filtered,
                '--lidar', args.lidar, '--imu', args.imu]
         print('Running', ' '.join(cmd))
         sys.exit(subprocess.run(cmd).returncode)

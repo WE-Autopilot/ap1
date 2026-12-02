@@ -2,13 +2,13 @@
 """
 map_carla.py · One command for a CARLA map: record → filter → map.
 
-  Run:        src/mapping/map_generation/map_carla.py --map <Town> [--short] [--name <text>] [options]
-  Example:    map_carla.py --map Town01 --short --name imu_test
+  Run:        ros2 run ap1_mapping map_carla --map <Town> [--short] [--name <text>] [options]
+  Example:    ros2 run ap1_mapping map_carla --map Town01 --short --name imu_test
   Input:      a running CARLA (0.9.16) at --host
   Output:     bags  ~/WEAP/bags/carla/<date>_<time>_<name>_raw and _filtered
               map   ~/WEAP/maps/<date>_<time>_<name>/   (same layout as map_bag.py)
               <name> is --name, or the town (e.g. town01_short)
-  Calls:      simulation/record_bag.py --filter (record + filter),
+  Calls:      ap1_mapping.simulation.record_bag --filter (record + filter, via python -m),
               then map_bag.py's setup_run() and map_run() (LIO-SAM + summary)
   Called by:  you
   Needs:      ROS 2 + the workspace sourced, the carla Python client
@@ -16,7 +16,7 @@ map_carla.py · One command for a CARLA map: record → filter → map.
   More:       src/mapping/README.md ("Run it", options, when it goes wrong)
 
 Re-map a bag it recorded later, without CARLA:
-    map_bag.py --bag carla/<date>_<time>_<name>_filtered
+    ros2 run ap1_mapping map_bag --bag carla/<date>_<time>_<name>_filtered
 """
 import argparse
 import datetime
@@ -26,7 +26,7 @@ import re
 import sys
 
 from ap1_mapping.map_generation.preflight import die, require_python_module, warn_low_disk
-from ap1_mapping.map_generation.map_bag import (BAGS_ROOT, GROUND_TRUTH_TOPIC, MAPPING, add_map_args, bag_topics,
+from ap1_mapping.map_generation.map_bag import (BAGS_ROOT, GROUND_TRUTH_TOPIC, add_map_args, bag_topics,
                      check_inputs, lio_command, map_run, new_run_dir, ros_checks, run, setup_run)
 
 MIN_DISK_GB = 20
@@ -65,7 +65,7 @@ def main(argv=None):
             die(f'{path} already exists; wait a minute or use --bag-dir')
 
     # The same mounts file places the sensors in CARLA and is published during mapping.
-    record = [sys.executable, str(MAPPING / 'ap1_mapping/simulation/record_bag.py'), '--map', args.map,
+    record = [sys.executable, '-m', 'ap1_mapping.simulation.record_bag', '--map', args.map,
               '--host', args.host, '--out', str(raw), '--mounts', str(mounts), '--filter']
     if args.short:
         record.append('--short')
@@ -84,7 +84,7 @@ def main(argv=None):
     # ---------- checks, before anything slow ----------
     ros_checks()
     require_python_module('carla', 'CARLA client missing: python3 -m pip install '
-                          f'-r {MAPPING}/ap1_mapping/simulation/requirements.txt --break-system-packages')
+                          '-r src/mapping/ap1_mapping/simulation/requirements.txt --break-system-packages')
     bag_dir.mkdir(parents=True, exist_ok=True)
     warn_low_disk(bag_dir, MIN_DISK_GB)
 

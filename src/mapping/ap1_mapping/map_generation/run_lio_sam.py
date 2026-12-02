@@ -3,16 +3,17 @@
 """
 run_lio_sam.py · Run ONE bag through LIO-SAM and save the map and trajectories.
 
-  Run:        src/mapping/map_generation/run_lio_sam.py --bag <path> --params <yaml> --output <dir> [options]
+  Run:        ros2 run ap1_mapping run_lio_sam --bag <path> --params <yaml> --output <dir> [options]
   Input:      a rosbag2 folder with LiDAR + IMU, a LIO-SAM params file,
               optionally a mounts YAML (--mounts) and ground truth (--ground-truth)
   Output:     <output>/ map/*.pcd, lio_sam_trajectory.tum, lio_sam_optimized_trajectory.tum,
               ground_truth_trajectory.tum (with --ground-truth), lio_sam.log
   Calls:      ros2 launch <pkg> <launch file> (LIO-SAM), ros2 bag play, the /lio_sam/save_map service
-  Called by:  you; map_bag.py (which picks the params, mounts and ground truth for you)
-  Needs:      ROS 2 Jazzy + the workspace (LIO-SAM built)
+  Called by:  you; map_bag (as `python -m ap1_mapping.map_generation.run_lio_sam`), which picks
+              the params, mounts and ground truth for you
+  Needs:      ROS 2 + the workspace sourced (LIO-SAM built); it inherits that environment
 
-Details below. Usually you want map_bag.py instead: it wraps this with checks,
+Details below. Usually you want map_bag instead: it wraps this with checks,
 a run folder and a summary.
 
 Unified entry point for running ROS 2 bags through LIO-SAM.
@@ -32,10 +33,10 @@ Features:
 - Cleans up launched processes and ROS 2 nodes after execution.
 
 Usage:
-python3 src/mapping/map_generation/run_lio_sam.py --help
+ros2 run ap1_mapping run_lio_sam --help
 
 Example:
-python3 src/mapping/map_generation/run_lio_sam.py \
+ros2 run ap1_mapping run_lio_sam \
     --bag <path>/paper_dataset \
     --params /config/params.yaml \
     --rate 0.5 \
@@ -45,7 +46,7 @@ While Example #2 uses the carla bag dedicated launch script.
 
 Example #2 (for CARLA filtered bags; add --mounts <yaml> to publish the sensor
 mounts from a file instead of the bag's /tf_static):
-python3 src/mapping/map_generation/run_lio_sam.py \
+ros2 run ap1_mapping run_lio_sam \
     --bag <path>/<bag>_filtered \
     --params src/mapping/config/lio_sam_carla.yaml \
     --launch-pkg ap1_mapping \
@@ -72,7 +73,6 @@ import argparse
 import sys
 from pathlib import Path
 import subprocess
-import shlex
 import time
 import os
 import signal
@@ -92,11 +92,7 @@ qos = QoSProfile(
     depth=10
 )
 
-ROS_SETUP = Path("/opt/ros/jazzy/setup.bash")
 
-# AP1 workspace: this file is <ws>/src/mapping/ap1_mapping/map_generation/run_lio_sam.py
-AP1_WORKSPACE = Path(__file__).resolve().parents[4]
-WORKSPACE_SETUP = AP1_WORKSPACE / "install/setup.bash"
 
 
 class TrajectoryRecorder(Node):
@@ -525,17 +521,6 @@ def launch_lio_sam(params_path, launch_pkg, launch_file, output_dir, mounts_path
     Returns the subprocess.Popen object.
     """
 
-    # Check ROS 2 setup files
-    if not ROS_SETUP.is_file():
-        raise FileNotFoundError(
-            f"ROS 2 setup file not found: {ROS_SETUP}"
-        )
-
-    if not WORKSPACE_SETUP.is_file():
-        raise FileNotFoundError(
-            f"Workspace setup file not found: {WORKSPACE_SETUP}"
-        )
-
     print("Launching LIO-SAM...")
 
     # Create output directory if necessary
@@ -545,27 +530,22 @@ def launch_lio_sam(params_path, launch_pkg, launch_file, output_dir, mounts_path
     # Log file location
     log_path = output_dir / "lio_sam.log"
 
-    # Construct the ROS 2 launch command
-    command = (
-        f"set -e; "
-        f"source {shlex.quote(str(ROS_SETUP))}; "
-        f"source {shlex.quote(str(WORKSPACE_SETUP))}; "
-        f"exec ros2 launch "
-        f"{shlex.quote(launch_pkg)} "
-        f"{shlex.quote(launch_file)} "
-        f"params_file:={shlex.quote(str(params_path))}"
-    )
+    # The ROS 2 launch command. It inherits this process's environment, so ROS
+    # and the workspace must already be sourced (map_bag.py checks that).
+    command = [
+        "ros2", "launch", launch_pkg, launch_file,
+        f"params_file:={params_path}",
+    ]
     if mounts_path is not None:
-        command += f" mounts_file:={shlex.quote(str(mounts_path))}"
+        command.append(f"mounts_file:={mounts_path}")
 
     # Start LIO-SAM as a separate process
     with open(log_path, "w") as log_file:
         process = subprocess.Popen(
-            ["bash", "-c", command],
+            command,
             stdout=log_file,
             stderr=subprocess.STDOUT,
             start_new_session=True,
-            cwd=AP1_WORKSPACE
         )
 
     print(f"LIO-SAM started (PID: {process.pid})")
@@ -650,17 +630,12 @@ def save_map(output_dir, resolution=0.2):
     print(f"Output directory: {map_dir}")
     print(f"LIO-SAM save directory: {saved_map_dir}")
 
-    command = (
-        f"source {shlex.quote(str(ROS_SETUP))} && "
-        f"source {shlex.quote(str(WORKSPACE_SETUP))} && "
-        f"ros2 service call /lio_sam/save_map "
-        f"lio_sam/srv/SaveMap "
-        f"{shlex.quote(request)}"
-    )
+    # Inherits the sourced environment, like launch_lio_sam().
+    command = ["ros2", "service", "call", "/lio_sam/save_map", "lio_sam/srv/SaveMap", request]
 
     try:
         result = subprocess.run(
-            ["bash", "-c", command],
+            command,
             capture_output=True,
             text=True,
             timeout=120
