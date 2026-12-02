@@ -101,7 +101,7 @@ class RoadSegNode(Node):
         # model_path defaults to the model installed with the package.
         model_path = self._declare('model_path', default_road_seg_model(),
                                    'Road segmentation .onnx model; defaults to the one installed with the package', True)
-        device = self._declare('device', 'auto', "'auto', 'tensorrt', 'cuda' or 'cpu'", True)
+        device = self._declare('device', 'auto', "'auto', 'cuda' or 'cpu'", True)
         image_topic = self._declare('image_topic', 'camera/camera/color/image_raw', 'Camera image to segment', True)
         info_topic = self._declare('camera_info_topic', 'camera/camera/color/camera_info',
                                    'CameraInfo of image_topic', True)
