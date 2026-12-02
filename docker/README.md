@@ -3,6 +3,7 @@
 Containerized build and dev environment for AP1 modules, modelled on
 [WATonomous' wato_monorepo](https://github.com/WATonomous/wato_monorepo).
 Modules with Docker services are defined in `modules/`. Use `ap1_setup.sh` for native setup.
+To inspect a live ROS graph, see the [Foxglove guide](../docs/foxglove.md).
 
 Perception images come in two variants built from the same files:
 
@@ -224,8 +225,6 @@ Deploy services load their parameter files from
 `/opt/ap1/share/<package>/config/` inside the image. Rebuild the corresponding
 image after editing its YAML. Both nodes log when initialized. They report
 missing inputs while upstream ROS topics are idle.
-
-To inspect their live ROS graph, see the [Foxglove guide](../docs/foxglove.md).
 
 Both dev services start idle, mount their module and shared message sources,
 and keep colcon output in named volumes. Start the containers from the repo
