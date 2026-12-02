@@ -7,6 +7,7 @@ endif()
 
 # find dependencies
 find_package(ament_cmake REQUIRED)
+find_package(ament_cmake_python REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
@@ -45,11 +46,16 @@ install(DIRECTORY config
   DESTINATION share/${PROJECT_NAME}
 )
 
+ament_python_install_package(${PROJECT_NAME})
+
 if(BUILD_TESTING)
-  # disable linting for now bc uncrustify style checks conflict with my clang configs
-  # use the clang-format file to format your code 
   find_package(ament_cmake_gtest REQUIRED)
-  ament_add_gtest(test_planning_dummy test/test_planning_dummy.cpp)
+  find_package(ament_cmake_pytest REQUIRED)
+
+  ament_add_gtest(test_planning_interfaces test/test_planning_interfaces.cpp)
+  ament_target_dependencies(test_planning_interfaces rclcpp ap1_msgs geometry_msgs)
+  ament_add_pytest_test(test_planning_interfaces_python test/test_planning_interfaces.py)
+  ament_add_pytest_test(test_plant2_probe test/test_plant2_probe.py)
 endif()
 
 ament_package()
