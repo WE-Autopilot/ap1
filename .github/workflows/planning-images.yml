@@ -1,11 +1,10 @@
-# Builds the planning image (CPU only), smoke-tests it, and on main pushes it to
-# ghcr.io/we-autopilot/ap1/planning. See docker/README.md.
 name: Planning images
 
 on:
   pull_request:
     paths:
       - "docker/**"
+      - "modules/docker-compose*.yaml"
       - "src/planning/**"
       - ".dockerignore"
       - "src/msgs/**"
@@ -17,6 +16,7 @@ on:
     branches: [main, development]
     paths:
       - "docker/**"
+      - "modules/docker-compose*.yaml"
       - "src/planning/**"
       - ".dockerignore"
       - "src/msgs/**"
@@ -37,13 +37,23 @@ env:
 
 jobs:
   build:
-    name: planning (cpu)
+    name: planning (${{ matrix.variant }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [cpu, gpu]
+    env:
+      VARIANT: ${{ matrix.variant }}
 
     steps:
       - uses: actions/checkout@v7
 
       - uses: docker/setup-buildx-action@v4
+
+      - name: Check the Bake and Compose matrix
+        if: matrix.variant == 'cpu'
+        run: python3 docker/tests/check_planning_matrix.py
 
       - name: Build image
         uses: docker/bake-action@v7
@@ -52,14 +62,31 @@ jobs:
         with:
           source: .
           files: docker/docker-bake.hcl
-          targets: planning
+          targets: planning-${{ matrix.variant }}
           load: true
 
-      # Check that the node stays up for 10 seconds with its installed ROS parameters.
-      # timeout returns 124 if the node was still running at the deadline.
+      - name: Check installed runtime
+        run: |
+          docker run --rm -v "$PWD/docker/tests:/phase0-tests:ro" "$IMAGE:$VARIANT" \
+            python3 /phase0-tests/check_planning_environment.py "$VARIANT"
+
+      - name: Test the planning packages
+        if: matrix.variant == 'cpu'
+        run: |
+          docker run --rm --entrypoint bash --workdir /tmp \
+            -v "$PWD/src/msgs:/phase0-src/msgs:ro" \
+            -v "$PWD/src/planning:/phase0-src/planning:ro" \
+            "$IMAGE:$VARIANT" -c '
+              set -eo pipefail
+              source "/opt/ros/$ROS_DISTRO/setup.bash"
+              colcon build --base-paths /phase0-src --packages-select ap1_msgs ap1_planning
+              source install/setup.bash
+              colcon test --base-paths /phase0-src --packages-select ap1_msgs ap1_planning
+              colcon test-result --verbose'
+
       - name: Smoke test
         run: |
-          docker run --rm "$IMAGE:cpu" bash -c '
+          docker run --rm "$IMAGE:$VARIANT" bash -c '
             timeout 10 ros2 run ap1_planning planner_node \
               --ros-args --params-file /opt/ap1/share/ap1_planning/config/planner.yaml
             test $? -eq 124'

@@ -59,7 +59,7 @@ group "default" {
 
 // Every per-module deploy image in one command, to check each module builds on its own
 group "modules" {
-  targets = ["perception-cpu", "control", "planning"]
+  targets = ["perception-cpu", "control", "planning-cpu"]
 }
 
 ############################ base ############################
@@ -77,7 +77,7 @@ target "base" {
     ROS_DISTRO    = ROS_DISTRO
   }
   tags       = ["${AP1_REGISTRY}/base:${ROS_DISTRO}-${v.name}"]
-  cache-from = cache_from(v.name == "cpu" ? ["perception-cpu", "control", "planning"] : ["perception-gpu", "all-gpu"])
+  cache-from = cache_from(v.name == "cpu" ? ["perception-cpu", "control", "planning-cpu"] : ["perception-gpu", "planning-gpu", "all-gpu"])
 }
 
 ######################### perception #########################
@@ -184,49 +184,55 @@ target "control-dev" {
 }
 
 ######################### planning #########################
-// CPU only.
+group "planning" {
+  targets = ["planning-cpu"]
+}
 
 target "planning-source" {
+  name       = "planning-source-${v.name}"
+  matrix     = { v = VARIANTS }
   context    = "."
   dockerfile = "docker/planning.Dockerfile"
   target     = "source"
-  contexts   = { base = "target:base-cpu" }
-  cache-from = cache_from(["planning", "all-gpu"])
+  contexts   = { base = "target:base-${v.name}" }
+  cache-from = cache_from(["planning-${v.name}", "all-${v.name}"])
 }
 
 target "planning-deps" {
+  name       = "planning-deps-${v.name}"
+  matrix     = { v = VARIANTS }
   context    = "."
   dockerfile = "docker/planning.Dockerfile"
   target     = "dependencies"
-  contexts   = { base = "target:base-cpu" }
-  cache-from = cache_from(["planning"])
+  contexts   = { base = "target:base-${v.name}" }
+  cache-from = cache_from(["planning-${v.name}"])
 }
 
-// Deploy image: what runs on the car / in integration tests
-target "planning" {
+target "planning-deploy" {
+  name       = "planning-${v.name}"
+  matrix     = { v = VARIANTS }
   context    = "."
   dockerfile = "docker/base.Dockerfile"
   target     = "deploy"
   contexts = {
-    "module-source" = "target:planning-source"
-    "module-deps"   = "target:planning-deps"
+    "module-source" = "target:planning-source-${v.name}"
+    "module-deps"   = "target:planning-deps-${v.name}"
   }
   tags = compact([
-    "${AP1_REGISTRY}/planning:cpu",
-    notequal(GIT_SHA, "") ? "${AP1_REGISTRY}/planning:cpu-${GIT_SHA}" : "",
+    "${AP1_REGISTRY}/planning:${v.name}",
+    notequal(GIT_SHA, "") ? "${AP1_REGISTRY}/planning:${v.name}-${GIT_SHA}" : "",
   ])
-  cache-from = cache_from(["planning"])
-  cache-to   = cache_to("planning")
+  cache-from = cache_from(["planning-${v.name}"])
+  cache-to   = cache_to("planning-${v.name}")
 }
 
-// Dev image: dependencies + dev tools; source is mounted and built at runtime
 target "planning-dev" {
   context    = "."
   dockerfile = "docker/base.Dockerfile"
   target     = "develop"
   contexts = {
-    "module-source" = "target:planning-source"
-    "module-deps"   = "target:planning-deps"
+    "module-source" = "target:planning-source-cpu"
+    "module-deps"   = "target:planning-deps-cpu"
   }
   tags = ["${AP1_REGISTRY}/planning:cpu-dev"]
 }
@@ -251,7 +257,7 @@ target "all-source" {
     "perception-source" = "target:perception-source-${v.name}"
     // CPU-only source targets can be reused across hardware variants.
     "control-source"  = "target:control-source"
-    "planning-source" = "target:planning-source"
+    "planning-source" = "target:planning-source-${v.name}"
   }
   cache-from = cache_from(["all-${v.name}"])
 }

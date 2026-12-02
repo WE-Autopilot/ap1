@@ -65,7 +65,7 @@ services:
   planning-dev:
     extends:
       file: docker-compose.yaml
-      service: planning
+      service: planning-cpu
     profiles: !override [planning-dev]
     image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/planning:cpu-dev
     restart: "no"
