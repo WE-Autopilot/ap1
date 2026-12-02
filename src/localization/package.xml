@@ -20,6 +20,10 @@
   <depend>pcl_ros</depend>
   <depend>ap1_msgs</depend>
   <depend>vision_msgs</depend>
+  <depend>std_srvs</depend>
+
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>launch</exec_depend>
 
   <!-- Autoware nodes we launch (not linked). apt: ros-jazzy-autoware-ndt-scan-matcher,
        ros-jazzy-autoware-map-loader, ros-jazzy-autoware-map-projection-loader;
