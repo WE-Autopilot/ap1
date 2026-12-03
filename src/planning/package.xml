@@ -14,6 +14,7 @@
   <depend>std_msgs</depend>
   <depend>geometry_msgs</depend>
   <depend>ap1_msgs</depend>
+  <depend>tinyxml2_vendor</depend>
 
   <exec_depend>rclpy</exec_depend>
   <exec_depend>lanelet2</exec_depend>
