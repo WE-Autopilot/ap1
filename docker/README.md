@@ -13,7 +13,7 @@ Perception images come in two variants built from the same files:
 
 Both variants run the same perception code with different dependencies. The
 YOLO node's `device` parameter selects the hardware. See
-[Control and planning](#control-and-planning) for the CPU-only services.
+[Control and planning](#control-and-planning) for the other module services.
 
 ## Setup
 
@@ -205,7 +205,7 @@ file at startup:
 | Service | ROS node | Parameter file |
 |---|---|---|
 | `control` | `/ap1_control` | `src/control/config/control.yaml` |
-| `planning` | `/ap1_planning` | `src/planning/config/planner.yaml` |
+| `planning-cpu` or `planning-gpu` | `/ap1_planning` | `src/planning/config/planner.yaml` |
 
 Control's file contains the controller settings. Planning's file contains the
 topics, debug setting, and ordered state-machine transitions.
@@ -213,9 +213,9 @@ topics, debug setting, and ordered state-machine transitions.
 Build and launch the deploy services from the repo root:
 
 ```bash
-docker buildx bake -f docker/docker-bake.hcl --load control planning
-docker compose up -d control planning
-docker compose logs -f control planning
+docker buildx bake -f docker/docker-bake.hcl --load control planning-cpu
+docker compose up -d control planning-cpu
+docker compose logs -f control planning-cpu
 ```
 
 Deploy services load their parameter files from
@@ -428,7 +428,7 @@ module, `docker/`, or `src/msgs/`:
   CUDA support.
 - `.github/workflows/control-images.yml` builds the control image and checks
   that `control_node` starts with its installed config and stays up.
-- `.github/workflows/planning-images.yml` builds the planning image and checks
+- `.github/workflows/planning-images.yml` builds the planning images and checks
   that `planner_node` starts with its installed parameter file and stays up.
 
 On `main` they push module images to `ghcr.io/we-autopilot/ap1/<module>`
