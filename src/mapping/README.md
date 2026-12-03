@@ -28,7 +28,7 @@ after the filter is the same pipeline we'll run on real kart bags.
    ground truth), `sudo apt install pcl-tools` (`pcl_viewer`), and optionally
    [CloudCompare](https://www.cloudcompare.org/) on Windows.
 4. CARLA on Windows, scripts in WSL: turn on mirrored networking. See
-   [simulation/README.md](../../simulation/README.md), "Recording a raw bag".
+   [simulation/recorder/README.md](../../simulation/recorder/README.md), "Recording a raw bag".
 
 ## Start CARLA
 

@@ -23,7 +23,7 @@ The output is packaged like a kart recording, so LIO-SAM runs on it with the
 same config: /tf_static uses base_link, ground truth moves to /ground_truth/*
 (off /tf), and messages carry sim time with /clock dropped, so it plays with
 `ros2 bag play <bag> --clock`. Other topics are copied through.
-simulation/README.md documents the config format and where each default
+simulation/config/README.md documents the config format and where each default
 value comes from.
 
 ROS is imported only by the bag I/O code, so the filter classes can be used
@@ -34,11 +34,11 @@ import math
 
 import numpy as np
 
-from carla_frames import (ODOM_TOPIC, VEHICLE_FRAME, ns_to_stamp, quat_from_rpy, quat_mul,
-                          stamp_to_ns, topic_metadata)
-from sensor_config import (DEFAULT_IMUS, DEFAULT_LIDARS, ConfigError, beam_elevations,
-                           channel_mask, check_imu_config, check_lidar_config, load, quantity,
-                           ring_max_range)
+from common.carla_frames import (ODOM_TOPIC, VEHICLE_FRAME, ns_to_stamp, quat_from_rpy, quat_mul,
+                                 stamp_to_ns, topic_metadata)
+from common.sensor_config import (DEFAULT_IMUS, DEFAULT_LIDARS, ConfigError, beam_elevations,
+                                  channel_mask, check_imu_config, check_lidar_config, load,
+                                  quantity, ring_max_range)
 
 
 class InputError(ValueError):
@@ -508,7 +508,7 @@ def check_tf_static(uri, vehicle_frame, streams):
                 f'{s.name}: frame_id {frame_id} is not below {vehicle_frame} in /tf_static of '
                 f'{uri} (frames: {frames}), so the output would have no transform for it. The '
                 'raw bag must use the config\'s frame_id (see "Topics and frames" in '
-                'simulation/README.md)')
+                'simulation/common/README.md)')
 
 
 def rename_frame(tf_msg, old, new):
@@ -551,7 +551,7 @@ def filter_bag(in_uri, out_uri, streams, storage_id, keep_raw,
     for name in ('/clock', '/tf_static'):
         if name not in topics:
             raise SystemExit(f'{name} is not in {in_uri}; the raw bag must have it (see "What '
-                             'the raw bag must contain" in simulation/README.md)')
+                             'the raw bag must contain" in simulation/common/README.md)')
     clock_ns = first_clock_ns(in_uri)
     check_tf_static(in_uri, vehicle_frame, streams)
     for name in ('/tf', gt_odom):
@@ -596,7 +596,7 @@ def filter_bag(in_uri, out_uri, streams, storage_id, keep_raw,
                 del writer  # closes the partial bag
                 raise SystemExit(
                     f'{s.name} ({topic}): {e}. See "What the raw bag must contain" in '
-                    f'simulation/README.md. {out_uri} is incomplete; delete it before '
+                    f'simulation/common/README.md. {out_uri} is incomplete; delete it before '
                     're-running.') from None
         elif topic in ('/tf', '/tf_static'):
             msg = rename_frame(deserialize_message(data, TFMessage), vehicle_frame, base_frame)

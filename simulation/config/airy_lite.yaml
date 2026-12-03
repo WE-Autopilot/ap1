@@ -1,5 +1,5 @@
 # RoboSense Airy Lite settings for filter_bag.py.
-# Format: see simulation/README.md ("Adding a sensor").
+# Format: see simulation/config/README.md ("Adding a sensor").
 #
 # Sources:
 #   [manual]    Airy Lite product manual
@@ -12,7 +12,7 @@
 # noisier than the real sensor would confuse LIO-SAM for no good reason.
 
 name: RoboSense Airy Lite
-# Bump when any value below changes. It goes in bag names (see README), so a
+# Bump when any value below changes. It goes in bag names (see simulation/recorder/README.md), so a
 # bag always says which sensor settings made it.
 version: 1
 
@@ -20,7 +20,7 @@ topics:
   input: /carla/hero/lidar            # raw bag topic, set by record_bag.py
   output: /sensing/lidar/pointcloud   # [ICD]
 # [ICD] Frames & Transforms page. The raw bag's /tf_static must use this same
-# name (see README), so change both together.
+# name (see simulation/common/README.md), so change both together.
 frame_id: lidar_link
 
 # Set true if CARLA's points come in with y pointing right instead of left.

@@ -2,15 +2,21 @@
 # One command for a CARLA mapping run: record a drive, filter it to the kart's
 # sensors, run it through LIO-SAM, save the map and trajectories, print a summary.
 #
-#   scripts/map_carla.sh --map Town02 --short          # record a new loop and map it
+#   scripts/map_carla.sh --map Town01 --short          # record a new loop and map it
 #   scripts/map_carla.sh --bag ~/WEAP/bags/<x>_filtered # map a bag you already have
 #
 # See src/mapping/README.md. Run scripts/map_carla.sh --help for every option.
-set -euo pipefail
+#
+set -euo pipefail   # stop on any error, any unset variable, any failure inside a pipe
 
-AP1="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+AP1="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"   # repo root, wherever you run from
+# shellcheck source=lib/preflight.sh
+source "$AP1/scripts/lib/preflight.sh"   # die, source_ros, require_*, stop_leftovers, ...
 PARAMS="$AP1/src/mapping/config/lio_sam_carla.yaml"
+# LIO-SAM's 4 node processes, as a pgrep pattern (to clean up before and after a run).
+LIO_SAM_PROCS='lio_sam_(imuPreintegration|imageProjection|featureExtraction|mapOptimization)'
 
+# Defaults; the flags below override them.
 MAP=""; SHORT=""; SPAWN=""; BAG=""; RATE="0.5"; HOST="${CARLA_HOST:-localhost}"
 OUT_ROOT="$HOME/WEAP/maps"; PAPER_IMU=0; DRY_RUN=0; MIN_DISK_GB=20
 
@@ -21,7 +27,7 @@ Usage:
   scripts/map_carla.sh --bag <filtered_bag> [options]
 
 Record + map (CARLA must be running):
-  --map <Town>        CARLA map to drive, e.g. Town02
+  --map <Town>        CARLA map to drive, e.g. Town01
   --short             smallest closed loop through the spawn point (much faster)
   --spawn-point N     where the loop starts and ends (try another if the route fails)
   --host <host>       CARLA host (default: \$CARLA_HOST or localhost)
@@ -39,8 +45,8 @@ Options:
 EOF
 }
 
-die() { echo "error: $*" >&2; exit 1; }
-
+# ---------- flags ----------
+# ${2:?msg} means "the flag's value, or exit with msg if there isn't one".
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --map) MAP="${2:?--map needs a value}"; shift 2 ;;
@@ -58,16 +64,18 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+# Reject flag combinations that make no sense.
 [[ -n "$MAP" && -n "$BAG" ]] && die "give --map (record a new drive) or --bag (use an existing one), not both"
 [[ -z "$MAP" && -z "$BAG" ]] && { usage >&2; die "give --map or --bag"; }
 [[ -n "$BAG" && ( -n "$SHORT" || -n "$SPAWN" ) ]] && die "--short and --spawn-point only apply with --map"
 [[ -f "$PARAMS" ]] || die "params file not found: $PARAMS"
 
+# ---------- run folder + commands ----------
 # One folder per run: <date>_<time>_<map or bag name>
 if [[ -n "$MAP" ]]; then
-    NAME="$(echo "$MAP" | tr '[:upper:]' '[:lower:]')${SHORT:+_short}"
+    NAME="$(echo "$MAP" | tr '[:upper:]' '[:lower:]')${SHORT:+_short}"   # e.g. town01_short
 else
-    BAG="$(cd "$(dirname "$BAG")" && pwd)/$(basename "$BAG")"
+    BAG="$(cd "$(dirname "$BAG")" && pwd)/$(basename "$BAG")"   # make the path absolute
     [[ -d "$BAG" ]] || die "bag folder not found: $BAG"
     NAME="$(basename "$BAG")"
 fi
@@ -75,6 +83,8 @@ RUN_DIR="$OUT_ROOT/$(date +%Y-%m-%d_%H%M)_$NAME"
 RESULTS="$RUN_DIR/results"
 [[ -e "$RUN_DIR" ]] && die "$RUN_DIR already exists; wait a minute or use --out"
 
+# Each stage's command is built as an array (paths with spaces stay intact),
+# so --dry-run can print exactly what would run.
 if [[ -n "$MAP" ]]; then
     RAW="$RUN_DIR/bag_raw"
     BAG="$RUN_DIR/bag_filtered"   # record_bag.py --filter writes <raw minus _raw>_filtered
@@ -96,34 +106,23 @@ if [[ $DRY_RUN -eq 1 ]]; then
 fi
 
 # ---------- checks, before anything slow ----------
-set +u
-# shellcheck disable=SC1091
-source /opt/ros/jazzy/setup.bash || die "ROS 2 Jazzy not found at /opt/ros/jazzy"
-# shellcheck disable=SC1091
-source "$AP1/install/setup.bash" 2>/dev/null || die "workspace not built: run colcon build in $AP1"
-set -u
-ros2 pkg prefix lio_sam >/dev/null 2>&1 || die "lio_sam isn't built (see SETUP.md, LIO-SAM)"
-ros2 pkg prefix ap1_mapping >/dev/null 2>&1 || die "ap1_mapping isn't built: colcon build --packages-select ap1_mapping"
+# Each check exits with a message saying how to fix it (see lib/preflight.sh),
+# so a run never dies 20 minutes in on something we could have caught here.
+source_ros "$AP1"
+require_pkg lio_sam "lio_sam isn't built (see SETUP.md, LIO-SAM)"
+require_pkg ap1_mapping "ap1_mapping isn't built: colcon build --packages-select ap1_mapping"
 if [[ -n "$MAP" ]]; then
-    python3 -c "import carla" 2>/dev/null \
-        || die "CARLA client missing: python3 -m pip install -r simulation/requirements.txt --break-system-packages"
+    require_python_module carla \
+        "CARLA client missing: python3 -m pip install -r simulation/requirements.txt --break-system-packages"
 fi
-
 mkdir -p "$RUN_DIR"
-FREE_GB=$(df -BG --output=avail "$RUN_DIR" | tail -1 | tr -dc '0-9')
-if [[ -n "$MAP" && "$FREE_GB" -lt "$MIN_DISK_GB" ]]; then
-    echo "warning: only ${FREE_GB} GB free in $OUT_ROOT; long drives make big bags" >&2
-fi
+if [[ -n "$MAP" ]]; then warn_low_disk "$RUN_DIR" "$MIN_DISK_GB"; fi
+stop_leftovers "$LIO_SAM_PROCS|ros2 bag play" "LIO-SAM / bag playback"
 
-# Leftover LIO-SAM or bag playback from an earlier run would publish into this one.
-if pgrep -f 'lio_sam_(imuPreintegration|imageProjection|featureExtraction|mapOptimization)|ros2 bag play' >/dev/null; then
-    echo "Stopping leftover LIO-SAM / bag playback from an earlier run..."
-    pkill -INT -f 'lio_sam_(imuPreintegration|imageProjection|featureExtraction|mapOptimization)|ros2 bag play' || true
-    sleep 3
-    pkill -KILL -f 'lio_sam_(imuPreintegration|imageProjection|featureExtraction|mapOptimization)|ros2 bag play' || true
-fi
-
+# ---------- params ----------
 # Params copy kept with the results, so every map records what made it.
+# --paper-imu swaps the 4 IMU noise values in that copy for the LIO-SAM paper's;
+# the original file is never touched.
 cp "$PARAMS" "$RUN_DIR/lio_sam_params.yaml"
 if [[ $PAPER_IMU -eq 1 ]]; then
     sed -i -E \
@@ -134,6 +133,7 @@ if [[ $PAPER_IMU -eq 1 ]]; then
         "$RUN_DIR/lio_sam_params.yaml"
 fi
 
+# From here on, everything printed also goes into run.log.
 LOG="$RUN_DIR/run.log"
 echo "Run folder: $RUN_DIR (log: $LOG)"
 exec > >(tee -a "$LOG") 2>&1
@@ -147,14 +147,13 @@ fi
 
 # ---------- 2. LIO-SAM ----------
 echo; echo "== 2/2 LIO-SAM at ${RATE}x on $(basename "$BAG") =="
+# `&& LIO_OK=1` keeps a failure from stopping the script (set -e), so we still
+# wait for the shutdown save and print the hint below.
 LIO_OK=0
 "${LIO[@]}" && LIO_OK=1
 
 # run_lio_sam.py doesn't wait for the launch to exit; let LIO-SAM finish its shutdown save.
-for _ in $(seq 30); do
-    pgrep -f 'lio_sam_mapOptimization' >/dev/null || break
-    sleep 1
-done
+wait_for_exit 'lio_sam_mapOptimization' 30
 
 if [[ $LIO_OK -ne 1 ]]; then
     echo
@@ -166,30 +165,9 @@ fi
 
 # ---------- summary ----------
 echo; echo "== Summary =="
-python3 - "$RESULTS" <<'EOF'
-import math, pathlib, sys
-res = pathlib.Path(sys.argv[1])
+python3 "$AP1/scripts/summarize_run.py" "$RESULTS"
 
-def load(name):
-    p = res / name
-    if not p.exists():
-        return []
-    return [list(map(float, l.split()[1:4])) for l in p.read_text().splitlines() if l.strip()]
-
-def path_len(t):
-    return sum(math.dist(a, b) for a, b in zip(t, t[1:]))
-
-opt, gt = load('lio_sam_optimized_trajectory.tum'), load('ground_truth_trajectory.tum')
-if opt:
-    print(f'LIO-SAM path: {len(opt)} keyframes, {path_len(opt):.1f} m')
-    print(f'End-to-end error (start vs end of the loop): {math.dist(opt[0], opt[-1]):.3f} m')
-if gt:
-    print(f'Ground truth path: {path_len(gt):.1f} m, '
-          f'GT start vs end {math.dist(gt[0], gt[-1]):.3f} m (how closed the drive itself was)')
-for pcd in sorted((res / 'map').glob('*.pcd')):
-    print(f'{pcd.name:24s} {pcd.stat().st_size / 1e6:8.1f} MB')
-EOF
-
+# Optional: RMSE against ground truth, only if evo is installed.
 if command -v evo_ape >/dev/null; then
     evo_ape tum "$RESULTS/ground_truth_trajectory.tum" "$RESULTS/lio_sam_optimized_trajectory.tum" \
         --align --t_max_diff 0.05 | tee "$RESULTS/ape.txt" | grep -E 'rmse|max|mean' || true
