@@ -42,7 +42,7 @@ class UfldGroundNode(Node):
         self._K: np.ndarray | None = None
         self._model: UFLDONNX | None = None
         self._ransac = GroundRANSAC()
-        # 'auto', 'cuda' or 'cpu' (see ap1_perception.runtime)
+        # 'auto', 'cuda' or 'cpu' (see ap1_perception.onnx_session)
         self._device = self.declare_parameter('device', 'cpu').value
 
         self._lane_pub = self.create_publisher(LaneBoundaries, LANE_TOPIC, 10)

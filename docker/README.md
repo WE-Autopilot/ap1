@@ -207,9 +207,10 @@ docker compose up -d perception-dev-gpu
 docker compose exec perception-dev-gpu bash
 ```
 
-The GPU image sets `AP1_GPU=1`, which makes `yolo.launch.py` default to
-`device:=cuda` (failing at startup if the GPU isn't usable, rather than silently
-running on CPU). `device:=auto` uses the GPU when available.
+The GPU image sets `AP1_GPU=1`, which makes `yolo.launch.py` and
+`road_seg.launch.py` default to `device:=cuda` (failing at startup if the GPU isn't
+usable, rather than silently running on CPU). The other options are `device:=cpu`
+and `device:=auto` (the GPU when available, otherwise CPU).
 
 ### Control
 

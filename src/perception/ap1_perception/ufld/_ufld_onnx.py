@@ -7,7 +7,7 @@ from pathlib import Path
 import importlib.util
 
 from ..projection import pointcloud_to_pixel, get_horizon
-from ..runtime import create_session
+from ..onnx_session import create_session
 
 
 class UFLDONNX:

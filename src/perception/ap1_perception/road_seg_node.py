@@ -1,7 +1,7 @@
 """Road segmentation ROS 2 node (model = YOLO26n-sem).
 
-Segments each camera frame as it arrives, at most rate_hz frames per second (frames
-that come sooner are skipped), and publishes:
+Segments each camera frame as it arrives, at most rate_hz frames per second of camera
+time (frames stamped sooner are skipped), and publishes:
 - CLASS_MAP_TOPIC: sensor_msgs/Image, mono8, one class ID per pixel, at the model's
   resolution (768x432 for a 1920x1080 camera). The header is the camera image's:
   stamp = capture time, frame_id = camera optical frame.
@@ -9,12 +9,13 @@ that come sooner are skipped), and publishes:
   lidar points can be projected straight onto the class map.
 - LABEL_INFO_TOPIC: vision_msgs/LabelInfo mapping class IDs to names, latched.
 
-Once a second it logs where the time goes and where frames go missing:
+Every STATS_PERIOD seconds it logs, at DEBUG level (run with
+`--ros-args --log-level debug` to see it), where the time goes and where frames go missing:
 - received / skipped (by the rate cap) / processed frames
 - missed: frames that never reached the node, counted from gaps in the camera
   timestamps (lost in transport, or replaced in the queue while the node was busy)
-- time per processed frame for each step: unpack, convert, model, publish
-- busy: share of the second the node spent working. Near 100% means the node itself
+- time per processed frame for each step: convert, model, publish
+- busy: share of the period the node spent working. Near 100% means the node itself
   is the bottleneck; low busy with missed frames means they're lost before the node.
 """
 import time
@@ -29,7 +30,6 @@ from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
-from rclpy.serialization import deserialize_message
 from sensor_msgs.msg import CameraInfo, Image
 from vision_msgs.msg import LabelInfo, VisionClass
 
@@ -38,6 +38,9 @@ from .road_seg import RoadSeg
 CLASS_MAP_TOPIC = "ap1/perception/road_seg/class_map"
 SEG_INFO_TOPIC = "ap1/perception/road_seg/camera_info"
 LABEL_INFO_TOPIC = "ap1/perception/road_seg/label_info"
+
+# Seconds between stats log lines (DEBUG level)
+STATS_PERIOD = 10.0
 
 # The only place the road segmentation model's file name appears. Model files live
 # in src/perception/models/ (Git LFS) and are installed to the package's share folder.
@@ -82,13 +85,13 @@ class RoadSegNode(Node):
 
         self._bridge = CvBridge()
         self._camera_info: CameraInfo | None = None
-        self._last_processed: float | None = None  # time.monotonic() of the last segmented frame
+        self._last_processed: float | None = None  # camera stamp (s) of the last segmented frame
 
         # Camera timestamps, to count frames that never reached the node
         self._last_stamp: float | None = None
         self._frame_period: float | None = None  # smallest gap seen between camera frames
 
-        # Counters for the once-a-second log line (reset after each line)
+        # Counters for the stats log line (reset after each line)
         self._received = 0
         self._skipped = 0
         self._processed = 0
@@ -129,12 +132,10 @@ class RoadSegNode(Node):
         # (on the KITTI bag in Docker that lost over half the frames). A best-effort
         # publisher still works with this: delivery then falls back to best effort.
         image_qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE)
-        # raw=True: the callback gets the serialized bytes and unpacks them itself, so the
-        # unpacking (slow in Python for big images) shows up in the step timings
-        self.create_subscription(Image, image_topic, self._image_callback, image_qos, raw=True)
+        self.create_subscription(Image, image_topic, self._image_callback, image_qos)
         self.create_subscription(CameraInfo, info_topic, self._camera_info_callback, 10)
 
-        self.create_timer(1.0, self._log_stats)
+        self.create_timer(STATS_PERIOD, self._log_stats)
 
     def _declare(self, name, default, description, read_only=False):
         """Declare a parameter and return its value."""
@@ -150,28 +151,27 @@ class RoadSegNode(Node):
     def _camera_info_callback(self, msg: CameraInfo) -> None:
         self._camera_info = msg
 
-    def _image_callback(self, data: bytes) -> None:
+    def _image_callback(self, msg: Image) -> None:
         start = time.perf_counter()
-        msg = deserialize_message(data, Image)
-        unpack = time.perf_counter() - start
         self._received += 1
-        self._count_missed(msg)
+        stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+        self._count_missed(stamp)
 
-        now = time.monotonic()
-        # Cap at rate_hz: skip frames that come too soon after the last segmented one.
-        # The 0.9 is slack for jitter, so a 10 Hz camera still gets every frame while a
-        # 20 Hz camera (the AP1 camera) gets every other one.
-        if self._last_processed is not None and now - self._last_processed < 0.9 * self._min_period:
+        # Cap at rate_hz: skip frames stamped too soon after the last segmented one.
+        # Camera stamps, not the system clock, so the same frames are kept on the car and
+        # on a bag played at any --rate. The 0.9 is slack for jitter, so a 10 Hz camera
+        # still gets every frame while a 20 Hz camera (the AP1 camera) gets every other
+        # one. A negative gap (a bag played with --loop jumping back) starts afresh.
+        if (self._last_processed is not None
+                and 0 <= stamp - self._last_processed < 0.9 * self._min_period):
             self._skipped += 1
         else:
-            self._last_processed = now
-            self._step_time['unpack'] += unpack
+            self._last_processed = stamp
             self._process(msg)
         self._busy_time += time.perf_counter() - start
 
-    def _count_missed(self, msg: Image) -> None:
+    def _count_missed(self, stamp: float) -> None:
         """Count camera frames that never reached the node, from gaps in their timestamps."""
-        stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
         if self._last_stamp is not None:
             gap = stamp - self._last_stamp
             if gap > 0:  # a bag played with --loop jumps back at each restart: ignore that
@@ -208,13 +208,13 @@ class RoadSegNode(Node):
         self._step_time['publish'] += t3 - t2
 
     def _log_stats(self) -> None:
-        """Log the last second's frame counts, step times and busy share, then reset them."""
+        """Log the last period's frame counts, step times and busy share, then reset them."""
         elapsed = time.perf_counter() - self._stats_start
         if self._received:
             n = max(self._processed, 1)
-            steps = {name: 1000 * self._step_time[name] / n for name in ('unpack', 'convert', 'model', 'publish')}
+            steps = {name: 1000 * self._step_time[name] / n for name in ('convert', 'model', 'publish')}
             total = sum(steps.values())
-            self.get_logger().info(
+            self.get_logger().debug(
                 f"last {elapsed:.1f} s: received {self._received} (missed {self._missed}, skipped {self._skipped}), "
                 f"processed {self._processed} | "
                 + ", ".join(f"{name} {ms:.0f}" for name, ms in steps.items())

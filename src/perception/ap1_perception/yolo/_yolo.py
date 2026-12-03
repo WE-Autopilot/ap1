@@ -13,14 +13,14 @@ the model's output shape:
 Pre- and post-processing mirror ultralytics' predict defaults, so detections
 match what `ultralytics.YOLO(model).predict(img)` returns.
 
-The same code runs on CPU and GPU: see ap1_perception.runtime for how the
+The same code runs on CPU and GPU: see ap1_perception.onnx_session for how the
 `device` argument picks the onnxruntime execution provider.
 """
 import cv2
 import numpy as np
 
 from ..projection import box_select_points
-from ..runtime import create_session
+from ..onnx_session import create_session
 
 # Ultralytics predict defaults
 _IMGSZ = 640

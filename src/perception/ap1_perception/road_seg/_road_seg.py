@@ -16,7 +16,7 @@ import ast
 import cv2
 import numpy as np
 
-from ..runtime import create_session
+from ..onnx_session import create_session
 
 # Letterbox fill value ultralytics uses during training and prediction
 _PAD_VALUE = 114

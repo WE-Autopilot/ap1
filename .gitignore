@@ -30,4 +30,3 @@ __pycache__/
 
 # Per-user docker compose settings (see docker/README.md, Setup)
 /.env
-.scratch_seg/
