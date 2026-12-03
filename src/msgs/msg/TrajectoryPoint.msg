@@ -1,7 +1,7 @@
-float32 x
-float32 y
-float32 yaw
-float32 curvature
-float32 velocity
-float32 acceleration
-float32 time_from_start
+# Nonnegative arrival offset from the trajectory header stamp.
+builtin_interfaces/Duration time_from_start
+# Planar target position in the trajectory frame, in metres.
+float64 x
+float64 y
+# Target forward speed in metres per second, from 0 to 3.
+float32 target_speed_mps

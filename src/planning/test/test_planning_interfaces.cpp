@@ -40,61 +40,46 @@ TEST(PlanningInterfaces, VehicleCommand)
 TEST(PlanningInterfaces, GlobalRoute)
 {
     ap1_msgs::msg::GlobalRoute route;
-    EXPECT_EQ(route.high_level_command, route.UNKNOWN);
     route.header.frame_id = "map";
-    route.lanelet_ids = {4294967297ULL, 4294967296ULL};
     geometry_msgs::msg::Point start;
     geometry_msgs::msg::Point end;
     end.x = 4.0;
     route.centerline = {start, end};
-    route.speed_limits = {3.0F, 2.0F};
-    route.high_level_command = route.LEFT;
-    route.distance_to_goal = 4.0F;
     expect_wire_round_trip(route);
 }
 
 TEST(PlanningInterfaces, CandidatePath)
 {
     ap1_msgs::msg::CandidatePath candidate;
-    EXPECT_FALSE(candidate.valid);
-    EXPECT_TRUE(candidate.path_points.empty());
-    EXPECT_TRUE(candidate.waypoints.empty());
+    EXPECT_EQ(candidate.spatial_path.size(), 20u);
+    EXPECT_EQ(candidate.temporal_waypoints.size(), 8u);
     candidate.header.frame_id = "base_link";
     candidate.header.stamp.nanosec = 250000000;
-    geometry_msgs::msg::Point start;
-    geometry_msgs::msg::Point end;
-    end.x = 1.0;
-    candidate.path_points = {start, end};
-    candidate.waypoints = {end};
-    candidate.valid = true;
+    candidate.spatial_path.back().x = 19.0;
+    candidate.temporal_waypoints.back().x = 2.0;
     expect_wire_round_trip(candidate);
 }
 
 TEST(PlanningInterfaces, TrajectoryPoint)
 {
     ap1_msgs::msg::TrajectoryPoint point;
-    point.x = 10.0F;
-    point.y = -4.0F;
-    point.yaw = 0.5F;
-    point.curvature = -0.125F;
-    point.velocity = 4.0F;
-    point.acceleration = -0.5F;
-    point.time_from_start = 0.25F;
+    point.x = 10.0;
+    point.y = -4.0;
+    point.target_speed_mps = 2.0F;
+    point.time_from_start.nanosec = 250000000;
     expect_wire_round_trip(point);
 }
 
 TEST(PlanningInterfaces, Trajectory)
 {
     ap1_msgs::msg::Trajectory trajectory;
-    EXPECT_EQ(trajectory.mode, trajectory.UNSPECIFIED);
-    trajectory.header.frame_id = "map";
+    trajectory.header.frame_id = "odom";
     trajectory.header.stamp.sec = 42;
-    trajectory.is_fallback = true;
     ap1_msgs::msg::TrajectoryPoint start;
-    start.velocity = 2.0F;
+    start.target_speed_mps = 2.0F;
     ap1_msgs::msg::TrajectoryPoint end = start;
-    end.x = 1.0F;
-    end.time_from_start = 0.5F;
+    end.x = 1.0;
+    end.time_from_start.nanosec = 500000000;
     trajectory.points = {start, end};
     expect_wire_round_trip(trajectory);
 }
