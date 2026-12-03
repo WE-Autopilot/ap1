@@ -4,9 +4,11 @@ repositories:
   # LIO-SAM) and Autoware NDT (ros-jazzy-autoware-ndt-scan-matcher, used by
   # ap1_localization). Both have amd64 and arm64 binaries.
 
-  # SLAM / map building (Section 5.3). Pinned to a commit so every machine
-  # builds the same code; ap1_setup.sh patches its CMakeLists for Jazzy.
+  # SLAM / map building (Section 5.3). WE-Autopilot's fork: upstream ros2 branch
+  # (08af3f3, 2025-02-14) plus one commit with the Jazzy patches (Eigen3,
+  # cv_bridge, lio_sam_lidar frame). Same commit as docker/mapping.Dockerfile.
+  # Only the native setup reads this file; it goes when native setup is removed.
   src/external/LIO-SAM:
     type: git
-    url: https://github.com/TixiaoShan/LIO-SAM.git
-    version: 08af3f32f01725372d4269838dc44c19c6d9e76b # ros2 branch, 2025-02-14
+    url: https://github.com/WE-Autopilot/LIO-SAM.git
+    version: a940dcea86563331292c3d813c170a7d3196c650 # ap1-jazzy branch
