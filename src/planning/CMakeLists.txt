@@ -14,6 +14,34 @@ find_package(geometry_msgs REQUIRED)
 find_package(ap1_msgs REQUIRED)
 find_package(tinyxml2_vendor REQUIRED)
 find_package(TinyXML2 REQUIRED)
+find_package(lanelet2_core REQUIRED)
+find_package(lanelet2_io REQUIRED)
+find_package(lanelet2_projection REQUIRED)
+find_package(lanelet2_traffic_rules REQUIRED)
+find_package(lanelet2_routing REQUIRED)
+find_package(yaml_cpp_vendor REQUIRED)
+find_package(yaml-cpp REQUIRED)
+
+add_library(ap1_planning_map
+  src/map/map_bundle_config.cpp
+  src/map/lanelet_map_loader.cpp
+  src/map/map_query.cpp
+)
+target_include_directories(ap1_planning_map PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
+)
+target_compile_features(ap1_planning_map PUBLIC cxx_std_17)
+ament_target_dependencies(ap1_planning_map PUBLIC
+  lanelet2_core
+  lanelet2_io
+  lanelet2_projection
+  lanelet2_traffic_rules
+  lanelet2_routing
+)
+target_link_libraries(ap1_planning_map PUBLIC
+  yaml-cpp::yaml-cpp
+)
 
 add_executable(planner_node
   src/behaviours.cpp
@@ -41,6 +69,17 @@ ament_target_dependencies(
 )
 target_link_libraries(planner_node
   tinyxml2::tinyxml2
+)
+
+install(TARGETS
+  ap1_planning_map
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION bin
+)
+
+install(DIRECTORY include/
+  DESTINATION include/${PROJECT_NAME}
 )
 
 install(TARGETS
@@ -76,10 +115,30 @@ if(BUILD_TESTING)
   )
   find_package(ament_cmake_pytest REQUIRED)
 
+  ament_add_gtest(test_map_bundle_config test/test_map_bundle_config.cpp)
+  target_link_libraries(test_map_bundle_config ap1_planning_map)
+  target_compile_definitions(test_map_bundle_config PRIVATE
+    TEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures"
+  )
+
+  ament_add_gtest(test_lanelet_map_loader test/test_lanelet_map_loader.cpp)
+  target_link_libraries(test_lanelet_map_loader ap1_planning_map)
+  target_compile_definitions(test_lanelet_map_loader PRIVATE
+    TEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures"
+  )
+
+  ament_add_gtest(test_map_query test/test_map_query.cpp)
+  target_link_libraries(test_map_query ap1_planning_map)
+  target_compile_definitions(test_map_query PRIVATE
+    TEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures"
+  )
+
   ament_add_gtest(test_planning_interfaces test/test_planning_interfaces.cpp)
   ament_target_dependencies(test_planning_interfaces rclcpp ap1_msgs geometry_msgs)
   ament_add_pytest_test(test_planning_interfaces_python test/test_planning_interfaces.py)
   ament_add_pytest_test(test_plant2_probe test/test_plant2_probe.py)
+  ament_add_pytest_test(test_map_bundle test/test_map_bundle.py)
+  ament_add_pytest_test(test_lanelet2_map_view test/test_lanelet2_map_view.py)
 endif()
 
 ament_package()
