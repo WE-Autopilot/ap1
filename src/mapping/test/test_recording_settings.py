@@ -18,7 +18,8 @@ def write_config(tmp_path, **changes):
     return str(path)
 
 
-def test_shipped_config_has_the_ticket_values():
+def test_shipped_config_has_the_ticket_values(monkeypatch):
+    monkeypatch.delenv('AP1_BAGS', raising=False)
     cfg = recording_settings(DEFAULT_RECORDING, {})
     assert cfg['tick_s'] == 0.01
     assert cfg['speed_kmh'] == 10.0
@@ -107,3 +108,14 @@ def test_missing_mount_names_the_mounts_file(tmp_path):
     mounts.write_text(yaml.safe_dump({'imu_link': {'xyz': [0, 0, 0], 'rpy': [0, 0, 0]}}))
     with pytest.raises(SystemExit, match=f'{mounts}: needs "lidar_link"'):
         load_configs(DEFAULT_LIDARS[0], DEFAULT_IMUS[0], str(mounts), 0.01)
+
+
+def test_bag_dir_follows_ap1_bags(monkeypatch, tmp_path):
+    monkeypatch.setenv('AP1_BAGS', str(tmp_path))
+    assert recording_settings(DEFAULT_RECORDING, {})['bag_dir'] == str(tmp_path / 'carla')
+
+
+def test_bag_dir_flag_beats_ap1_bags(monkeypatch, tmp_path):
+    monkeypatch.setenv('AP1_BAGS', str(tmp_path))
+    flags = vars(parse_args(['--bag-dir', '/data/bags']))
+    assert recording_settings(DEFAULT_RECORDING, flags)['bag_dir'] == '/data/bags'

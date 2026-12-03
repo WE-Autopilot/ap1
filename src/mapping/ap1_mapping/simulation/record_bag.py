@@ -62,6 +62,9 @@ def recording_settings(path, flags):
     for key in ('settle_s', 'still_s'):
         if cfg[key] < 0:
             raise SystemExit(f'{key} can\'t be negative, got {cfg[key]}')
+    # $AP1_BAGS (set in the containers) replaces the config's bag_dir; --bag-dir still wins
+    if flags.get('bag_dir') is None and os.environ.get('AP1_BAGS'):
+        cfg['bag_dir'] = os.path.join(os.environ['AP1_BAGS'], 'carla')
     cfg['bag_dir'] = os.path.abspath(os.path.expanduser(cfg['bag_dir']))
     return cfg
 

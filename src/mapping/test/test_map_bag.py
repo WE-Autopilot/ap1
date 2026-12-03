@@ -1,4 +1,6 @@
 """map_bag.py input handling. Run from src/mapping: python3 -m pytest test"""
+import importlib
+import os
 import pathlib
 
 import pytest
@@ -99,3 +101,18 @@ def test_map_carla_ctrl_c_exits_130(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as exit_:
         map_carla.main(['--map', 'Town01'])
     assert exit_.value.code == 130
+
+
+def test_maps_root_follows_ap1_maps(monkeypatch, tmp_path):
+    monkeypatch.setenv('AP1_MAPS', str(tmp_path))
+    try:
+        assert importlib.reload(map_bag).MAPS_ROOT == tmp_path
+    finally:
+        monkeypatch.undo()          # the real AP1_MAPS back (the containers set one)
+        importlib.reload(map_bag)
+
+
+def test_maps_root_is_restored_after_the_override():
+    # runs after the test above: the module must match the real environment again
+    expected = pathlib.Path(os.environ.get('AP1_MAPS', '~/WEAP/maps')).expanduser()
+    assert map_bag.MAPS_ROOT == expected

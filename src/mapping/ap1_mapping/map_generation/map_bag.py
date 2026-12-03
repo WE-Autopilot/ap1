@@ -8,7 +8,7 @@ map_bag.py · Map ANY recorded bag (CARLA or kart) with LIO-SAM.
                   --params <kart LIO-SAM params> \
                   --mounts $(ros2 pkg prefix ap1_mapping)/share/ap1_mapping/config/mounts_kart.yaml
   Input:      a rosbag2 folder: a path, or a name inside ~/WEAP/bags ($AP1_BAGS)
-  Output:     ~/WEAP/maps/<date>_<time>_<bag name>/
+  Output:     ~/WEAP/maps ($AP1_MAPS)/<date>_<time>_<bag name>/
                 lio_sam_params.yaml, mounts.yaml   what this run used
                 run.log                            everything printed
                 results/                           map (.pcd), trajectories (.tum), lio_sam.log
@@ -40,7 +40,7 @@ from ap1_mapping.map_generation.summarize_run import summarize
 from ap1_mapping.simulation.common.sensor_config import CONFIG_DIR
 
 BAGS_ROOT = pathlib.Path(os.environ.get('AP1_BAGS', '~/WEAP/bags')).expanduser()
-MAPS_ROOT = pathlib.Path('~/WEAP/maps').expanduser()
+MAPS_ROOT = pathlib.Path(os.environ.get('AP1_MAPS', '~/WEAP/maps')).expanduser()
 # The CARLA car's mounts: package data next to the simulation code (works from source and installed).
 DEFAULT_MOUNTS = pathlib.Path(CONFIG_DIR) / 'mounts.yaml'
 GROUND_TRUTH_TOPIC = '/ground_truth/odometry'
@@ -103,7 +103,7 @@ def add_map_args(p):
     p.add_argument('--paper-imu', action='store_true',
                    help='use the LIO-SAM paper IMU noise values instead of the params file\'s')
     p.add_argument('--out', type=pathlib.Path, default=MAPS_ROOT,
-                   help='parent folder for runs (default: ~/WEAP/maps)')
+                   help=f'parent folder for runs (default: {MAPS_ROOT}, or $AP1_MAPS)')
     p.add_argument('--dry-run', action='store_true', help='print what would run and stop')
 
 
