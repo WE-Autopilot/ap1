@@ -52,6 +52,21 @@ def default_road_seg_model() -> str:
     return str(Path(get_package_share_directory("ap1_perception")) / "models" / ROAD_SEG_MODEL_FILE)
 
 
+def should_process(stamp: float, last_processed: float | None, min_period: float) -> bool:
+    """Rate cap: whether to segment a frame stamped `stamp` (s, camera time).
+
+    Skips frames stamped less than min_period after the last segmented one. Camera stamps,
+    not the system clock, so the same frames are kept on the car and on a bag played at
+    any --rate. The 0.9 is slack for jitter, so a 10 Hz camera still gets every frame
+    while a 20 Hz camera (the AP1 camera) gets every other one at 10 Hz. A stamp earlier
+    than last_processed (a bag played with --loop jumping back) is processed and starts afresh.
+    """
+    if last_processed is None:
+        return True
+    gap = stamp - last_processed
+    return gap < 0 or gap >= 0.9 * min_period
+
+
 def scale_camera_info(info: CameraInfo, width: int, height: int) -> CameraInfo:
     """Rescale CameraInfo to an image resized to width x height.
 
@@ -157,17 +172,11 @@ class RoadSegNode(Node):
         stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
         self._count_missed(stamp)
 
-        # Cap at rate_hz: skip frames stamped too soon after the last segmented one.
-        # Camera stamps, not the system clock, so the same frames are kept on the car and
-        # on a bag played at any --rate. The 0.9 is slack for jitter, so a 10 Hz camera
-        # still gets every frame while a 20 Hz camera (the AP1 camera) gets every other
-        # one. A negative gap (a bag played with --loop jumping back) starts afresh.
-        if (self._last_processed is not None
-                and 0 <= stamp - self._last_processed < 0.9 * self._min_period):
-            self._skipped += 1
-        else:
+        if should_process(stamp, self._last_processed, self._min_period):
             self._last_processed = stamp
             self._process(msg)
+        else:
+            self._skipped += 1
         self._busy_time += time.perf_counter() - start
 
     def _count_missed(self, stamp: float) -> None:

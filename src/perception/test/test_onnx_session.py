@@ -5,15 +5,20 @@ from ap1_perception import onnx_session
 from ap1_perception.onnx_session import CPU_PROVIDER, CUDA_PROVIDER
 
 
+# Not supported yet (#98): listed as available below so the tests check it's never picked
+TENSORRT_PROVIDER = 'TensorrtExecutionProvider'
+
+
 # onnxruntime's real providers depend on the image (CPU or GPU), so fake them
 @pytest.fixture
 def cuda_available(monkeypatch):
-    monkeypatch.setattr(onnx_session.ort, 'get_available_providers', lambda: [CUDA_PROVIDER, CPU_PROVIDER])
+    monkeypatch.setattr(onnx_session.ort, 'get_available_providers',
+                        lambda: [TENSORRT_PROVIDER, CUDA_PROVIDER, CPU_PROVIDER])
 
 
 @pytest.fixture
 def cuda_missing(monkeypatch):
-    monkeypatch.setattr(onnx_session.ort, 'get_available_providers', lambda: [CPU_PROVIDER])
+    monkeypatch.setattr(onnx_session.ort, 'get_available_providers', lambda: [TENSORRT_PROVIDER, CPU_PROVIDER])
 
 
 def test_cpu_never_uses_gpu(cuda_available):
@@ -30,14 +35,24 @@ def test_cuda_without_cuda_fails(cuda_missing):
 
 
 def test_auto_uses_cuda(cuda_available):
-    assert onnx_session.select_providers('auto') == [CUDA_PROVIDER, CPU_PROVIDER]
+    providers = onnx_session.select_providers('auto')
+    assert providers == [CUDA_PROVIDER, CPU_PROVIDER]
+    assert TENSORRT_PROVIDER not in providers
 
 
 def test_auto_falls_back_to_cpu(cuda_missing):
-    assert onnx_session.select_providers('auto') == [CPU_PROVIDER]
+    providers = onnx_session.select_providers('auto')
+    assert providers == [CPU_PROVIDER]
+    assert TENSORRT_PROVIDER not in providers
 
 
 def test_unknown_device_fails():
+    with pytest.raises(ValueError):
+        onnx_session.select_providers('foo')
+
+
+def test_tensorrt_device_not_supported():
+    # Removed until #98 adds it properly: asking for it must fail, not half-work
     with pytest.raises(ValueError):
         onnx_session.select_providers('tensorrt')
 
