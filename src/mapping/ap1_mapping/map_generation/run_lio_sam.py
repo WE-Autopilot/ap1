@@ -538,6 +538,9 @@ def launch_lio_sam(params_path, launch_pkg, launch_file, output_dir, mounts_path
     ]
     if mounts_path is not None:
         command.append(f"mounts_file:={mounts_path}")
+    # No display (e.g. a container): rviz2 would only fill the log with errors
+    if not os.environ.get("DISPLAY"):
+        command.append("rviz:=false")
 
     # Start LIO-SAM as a separate process
     with open(log_path, "w") as log_file:

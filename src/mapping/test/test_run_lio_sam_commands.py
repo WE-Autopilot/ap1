@@ -22,6 +22,7 @@ class FakeProcess:
 
 
 def test_launch_lio_sam_runs_ros2_launch_directly(monkeypatch, tmp_path):
+    monkeypatch.setenv('DISPLAY', ':0')
     popen = Recorder(FakeProcess())
     monkeypatch.setattr(run_lio_sam.subprocess, 'Popen', popen)
     params, mounts = tmp_path / 'p.yaml', tmp_path / 'm.yaml'
@@ -55,3 +56,19 @@ def test_save_map_passes_the_request_as_one_argument(monkeypatch, tmp_path):
     run_lio_sam.save_map(out)
     assert fake_run.cmd == ['ros2', 'service', 'call', '/lio_sam/save_map', 'lio_sam/srv/SaveMap',
                             "{resolution: 0.2, destination: '/maps/run/results/map'}"]
+
+
+def test_launch_disables_rviz_without_a_display(monkeypatch, tmp_path):
+    monkeypatch.delenv('DISPLAY', raising=False)
+    popen = Recorder(FakeProcess())
+    monkeypatch.setattr(run_lio_sam.subprocess, 'Popen', popen)
+    run_lio_sam.launch_lio_sam(tmp_path / 'p.yaml', 'ap1_mapping', 'lio_sam_carla.launch.py', tmp_path / 'out')
+    assert 'rviz:=false' in popen.calls[0][0]
+
+
+def test_launch_keeps_rviz_with_a_display(monkeypatch, tmp_path):
+    monkeypatch.setenv('DISPLAY', ':0')
+    popen = Recorder(FakeProcess())
+    monkeypatch.setattr(run_lio_sam.subprocess, 'Popen', popen)
+    run_lio_sam.launch_lio_sam(tmp_path / 'p.yaml', 'ap1_mapping', 'lio_sam_carla.launch.py', tmp_path / 'out')
+    assert not any(a.startswith('rviz:=') for a in popen.calls[0][0])
