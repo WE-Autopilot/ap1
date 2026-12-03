@@ -1,0 +1,310 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="ap1_planning_phase1_fixture">
+  <!-- Lanelet 1000 (Eastbound approach: x=0..20, y=-3.5..0) and 1001 (Westbound: x=20..0, y=0..3.5) -->
+  <node id="1" lat="0.0" lon="0.0">
+    <tag k="local_x" v="0.0"/>
+    <tag k="local_y" v="0.0"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="2" lat="0.0" lon="0.0">
+    <tag k="local_x" v="10.0"/>
+    <tag k="local_y" v="0.0"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="3" lat="0.0" lon="0.0">
+    <tag k="local_x" v="20.0"/>
+    <tag k="local_y" v="0.0"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="4" lat="0.0" lon="0.0">
+    <tag k="local_x" v="0.0"/>
+    <tag k="local_y" v="-3.5"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="5" lat="0.0" lon="0.0">
+    <tag k="local_x" v="10.0"/>
+    <tag k="local_y" v="-3.5"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="6" lat="0.0" lon="0.0">
+    <tag k="local_x" v="20.0"/>
+    <tag k="local_y" v="-3.5"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="7" lat="0.0" lon="0.0">
+    <tag k="local_x" v="20.0"/>
+    <tag k="local_y" v="3.5"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="8" lat="0.0" lon="0.0">
+    <tag k="local_x" v="10.0"/>
+    <tag k="local_y" v="3.5"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="9" lat="0.0" lon="0.0">
+    <tag k="local_x" v="0.0"/>
+    <tag k="local_y" v="3.5"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+
+  <!-- Intersection straight (1002: x=20..30) and left turn (1003) -->
+  <node id="10" lat="0.0" lon="0.0">
+    <tag k="local_x" v="30.0"/>
+    <tag k="local_y" v="0.0"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="11" lat="0.0" lon="0.0">
+    <tag k="local_x" v="30.0"/>
+    <tag k="local_y" v="-3.5"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="12" lat="0.0" lon="0.0">
+    <tag k="local_x" v="23.0"/>
+    <tag k="local_y" v="6.5"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="13" lat="0.0" lon="0.0">
+    <tag k="local_x" v="26.5"/>
+    <tag k="local_y" v="6.5"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="14" lat="0.0" lon="0.0">
+    <tag k="local_x" v="22.0"/>
+    <tag k="local_y" v="2.5"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="15" lat="0.0" lon="0.0">
+    <tag k="local_x" v="24.5"/>
+    <tag k="local_y" v="0.5"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+
+  <!-- Eastbound exit (1004: x=30..50) and Northbound exit (1005: y=6.5..26.5) -->
+  <node id="16" lat="0.0" lon="0.0">
+    <tag k="local_x" v="50.0"/>
+    <tag k="local_y" v="0.0"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="17" lat="0.0" lon="0.0">
+    <tag k="local_x" v="50.0"/>
+    <tag k="local_y" v="-3.5"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="18" lat="0.0" lon="0.0">
+    <tag k="local_x" v="23.0"/>
+    <tag k="local_y" v="26.5"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="19" lat="0.0" lon="0.0">
+    <tag k="local_x" v="26.5"/>
+    <tag k="local_y" v="26.5"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+
+  <!-- Distant lanelet (1006: x=120..140, y=120..123.5) for 64m bbox filtering -->
+  <node id="20" lat="0.0" lon="0.0">
+    <tag k="local_x" v="120.0"/>
+    <tag k="local_y" v="123.5"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="21" lat="0.0" lon="0.0">
+    <tag k="local_x" v="140.0"/>
+    <tag k="local_y" v="123.5"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="22" lat="0.0" lon="0.0">
+    <tag k="local_x" v="120.0"/>
+    <tag k="local_y" v="120.0"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="23" lat="0.0" lon="0.0">
+    <tag k="local_x" v="140.0"/>
+    <tag k="local_y" v="120.0"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+
+  <!-- Stop line nodes at x=19.5 across Eastbound approach -->
+  <node id="24" lat="0.0" lon="0.0">
+    <tag k="local_x" v="19.5"/>
+    <tag k="local_y" v="0.0"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+  <node id="25" lat="0.0" lon="0.0">
+    <tag k="local_x" v="19.5"/>
+    <tag k="local_y" v="-3.5"/>
+    <tag k="ele" v="0.0"/>
+  </node>
+
+  <!-- Named passenger stops -->
+  <node id="30" lat="0.0" lon="0.0">
+    <tag k="local_x" v="5.0"/>
+    <tag k="local_y" v="-1.75"/>
+    <tag k="ele" v="0.0"/>
+    <tag k="type" v="passenger_stop"/>
+    <tag k="name" v="stop_a"/>
+  </node>
+  <node id="31" lat="0.0" lon="0.0">
+    <tag k="local_x" v="40.0"/>
+    <tag k="local_y" v="-1.75"/>
+    <tag k="ele" v="0.0"/>
+    <tag k="type" v="passenger_stop"/>
+    <tag k="name" v="stop_b"/>
+  </node>
+
+  <!-- Ways: boundaries and lane markings -->
+  <way id="100">
+    <nd ref="1"/>
+    <nd ref="2"/>
+    <nd ref="3"/>
+    <tag k="type" v="line_thin"/>
+    <tag k="subtype" v="dashed"/>
+  </way>
+  <way id="101">
+    <nd ref="4"/>
+    <nd ref="5"/>
+    <nd ref="6"/>
+    <tag k="type" v="curbstone"/>
+  </way>
+  <way id="102">
+    <nd ref="3"/>
+    <nd ref="2"/>
+    <nd ref="1"/>
+    <tag k="type" v="line_thin"/>
+    <tag k="subtype" v="dashed"/>
+  </way>
+  <way id="103">
+    <nd ref="7"/>
+    <nd ref="8"/>
+    <nd ref="9"/>
+    <tag k="type" v="wall"/>
+  </way>
+  <way id="104">
+    <nd ref="3"/>
+    <nd ref="10"/>
+    <tag k="type" v="virtual"/>
+  </way>
+  <way id="105">
+    <nd ref="6"/>
+    <nd ref="11"/>
+    <tag k="type" v="virtual"/>
+  </way>
+  <way id="106">
+    <nd ref="3"/>
+    <nd ref="14"/>
+    <nd ref="12"/>
+    <tag k="type" v="virtual"/>
+  </way>
+  <way id="107">
+    <nd ref="6"/>
+    <nd ref="15"/>
+    <nd ref="13"/>
+    <tag k="type" v="virtual"/>
+  </way>
+  <way id="108">
+    <nd ref="10"/>
+    <nd ref="16"/>
+    <tag k="type" v="line_thin"/>
+    <tag k="subtype" v="solid"/>
+  </way>
+  <way id="109">
+    <nd ref="11"/>
+    <nd ref="17"/>
+    <tag k="type" v="road_border"/>
+  </way>
+  <way id="110">
+    <nd ref="12"/>
+    <nd ref="18"/>
+    <tag k="type" v="fence"/>
+  </way>
+  <way id="111">
+    <nd ref="13"/>
+    <nd ref="19"/>
+    <tag k="type" v="curbstone"/>
+  </way>
+  <way id="112">
+    <nd ref="20"/>
+    <nd ref="21"/>
+    <tag k="type" v="curbstone"/>
+  </way>
+  <way id="113">
+    <nd ref="22"/>
+    <nd ref="23"/>
+    <tag k="type" v="curbstone"/>
+  </way>
+  <way id="200">
+    <nd ref="24"/>
+    <nd ref="25"/>
+    <tag k="type" v="stop_line"/>
+  </way>
+
+  <!-- Regulatory element -->
+  <relation id="3000">
+    <member type="relation" ref="1000" role="yield"/>
+    <member type="way" ref="200" role="ref_line"/>
+    <tag k="type" v="regulatory_element"/>
+    <tag k="subtype" v="all_way_stop"/>
+  </relation>
+
+  <!-- Lanelets -->
+  <relation id="1000">
+    <member type="way" ref="100" role="left"/>
+    <member type="way" ref="101" role="right"/>
+    <member type="relation" ref="3000" role="regulatory_element"/>
+    <tag k="type" v="lanelet"/>
+    <tag k="subtype" v="road"/>
+    <tag k="location" v="urban"/>
+    <tag k="speed_limit" v="15 km/h"/>
+  </relation>
+  <relation id="1001">
+    <member type="way" ref="102" role="left"/>
+    <member type="way" ref="103" role="right"/>
+    <tag k="type" v="lanelet"/>
+    <tag k="subtype" v="road"/>
+    <tag k="location" v="urban"/>
+    <tag k="speed_limit" v="20 km/h"/>
+  </relation>
+  <relation id="1002">
+    <member type="way" ref="104" role="left"/>
+    <member type="way" ref="105" role="right"/>
+    <tag k="type" v="lanelet"/>
+    <tag k="subtype" v="road"/>
+    <tag k="location" v="urban"/>
+    <tag k="turn_direction" v="straight"/>
+    <tag k="intersection" v="yes"/>
+    <tag k="speed_limit" v="15 km/h"/>
+  </relation>
+  <relation id="1003">
+    <member type="way" ref="106" role="left"/>
+    <member type="way" ref="107" role="right"/>
+    <tag k="type" v="lanelet"/>
+    <tag k="subtype" v="road"/>
+    <tag k="location" v="urban"/>
+    <tag k="turn_direction" v="left"/>
+    <tag k="intersection" v="yes"/>
+    <tag k="speed_limit" v="10 km/h"/>
+  </relation>
+  <relation id="1004">
+    <member type="way" ref="108" role="left"/>
+    <member type="way" ref="109" role="right"/>
+    <tag k="type" v="lanelet"/>
+    <tag k="subtype" v="road"/>
+    <tag k="location" v="urban"/>
+    <tag k="speed_limit" v="25 km/h"/>
+  </relation>
+  <relation id="1005">
+    <member type="way" ref="110" role="left"/>
+    <member type="way" ref="111" role="right"/>
+    <tag k="type" v="lanelet"/>
+    <tag k="subtype" v="road"/>
+    <tag k="location" v="urban"/>
+    <tag k="speed_limit" v="20 km/h"/>
+  </relation>
+  <relation id="1006">
+    <member type="way" ref="112" role="left"/>
+    <member type="way" ref="113" role="right"/>
+    <tag k="type" v="lanelet"/>
+    <tag k="subtype" v="road"/>
+    <tag k="location" v="urban"/>
+    <tag k="speed_limit" v="30 km/h"/>
+  </relation>
+</osm>
