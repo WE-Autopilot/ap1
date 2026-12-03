@@ -170,7 +170,7 @@ Quick topic checks:
 ```bash
 ros2 topic hz /camera/camera/color/image_raw
 ros2 topic hz /camera/camera/depth/color/points
-ros2 topic echo --once /ap1/perception/lanes
+ros2 topic hz /ap1/perception/road_seg/class_map
 ros2 topic echo --once /ap1/mapping/lanes
 ```
 
@@ -186,7 +186,7 @@ ros2 node list
 # /ap1_control
 # /ap1_planning
 # /ap1_yolo
-# /ap1_ufld_ground
+# /ap1_road_seg
 # /ap1_console
 # /perception_pipeline
 # /stored_point_registry

@@ -1,4 +1,4 @@
-"""ONNX Runtime sessions shared by every perception model (YOLO, road segmentation, UFLD).
+"""ONNX Runtime sessions shared by every perception model (YOLO, road segmentation).
 
 The same code runs on CPU and GPU. Which one is used depends on the installed
 onnxruntime package (onnxruntime vs onnxruntime-gpu) and the `device` argument:

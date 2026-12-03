@@ -435,8 +435,6 @@ holds. The all-modules images aren't built in CI.
 
 ## Not covered yet
 
-- **UFLD node.** It needs torch, which isn't in the image. Only the YOLO node
-  is supported.
 - **Live RealSense camera.** The container has no USB device access yet. Replay
   bags instead (see `SETUP.md` section 7; run it inside the dev container).
 - **Jetson / arm64 images.** These would be a new entry in `VARIANTS` in
