@@ -20,9 +20,6 @@ __pycache__/
 *.pyc
 *.egg-info/
 
-# record_bag.py output
-bags/
-
 # OS generated files
 .DS_Store
 
@@ -30,6 +27,10 @@ bags/
 # folder itself is tracked so Docker never creates it as root.
 /bags/*
 !/bags/.gitkeep
+
+# Maps from map_bag / map_carla, mounted into the mapping containers at /ws/maps.
+/maps/*
+!/maps/.gitkeep
 
 # Per-user docker compose settings (see docker/README.md, Setup)
 /.env

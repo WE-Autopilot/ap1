@@ -8,3 +8,9 @@ FROM base AS source
 COPY --from=perception-source ${AP1_WS}/src ${AP1_WS}/src
 COPY --from=control-source ${AP1_WS}/src ${AP1_WS}/src
 COPY --from=planning-source ${AP1_WS}/src ${AP1_WS}/src
+
+######################## dev-source ########################
+# all-dev only: every module above plus mapping. Mapping runs offline, never on
+# the car, so all-deploy doesn't carry it (or LIO-SAM, see all-dev-deps).
+FROM source AS dev-source
+COPY --from=mapping-source ${AP1_WS}/src ${AP1_WS}/src

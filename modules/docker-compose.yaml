@@ -70,6 +70,22 @@ services:
       ros2 run ap1_planning planner_node
       --ros-args --params-file /opt/ap1/share/ap1_planning/config/planner.yaml
 
+  #################### MAPPING ####################
+  # Offline only (never on the car), so nothing starts by itself: run one command
+  # at a time, e.g.
+  #   docker compose run --rm mapping ros2 run ap1_mapping map_bag --bag kart/<name>
+  # Recordings come from the repo's bags/ and maps are written to its maps/.
+  mapping:
+    <<: *ros
+    profiles: [mapping]
+    image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/mapping:cpu${AP1_TAG_SUFFIX:-}
+    restart: "no"
+    # The image sets AP1_BAGS=/ws/bags and AP1_MAPS=/ws/maps
+    volumes:
+      - ../bags:/ws/bags
+      - ../maps:/ws/maps
+    command: bash
+
   #################### ALL MODULES ####################
   # Every module from one image (all-deploy in docker-bake.hcl), one container
   # per module, so each restarts and logs on its own while sharing one build of

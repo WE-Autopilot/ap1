@@ -7,10 +7,14 @@ ap1_mapping <name>` command (installed by `setup.py`), usable from any folder
 with ROS and the workspace sourced (the tools check, they don't source for you).
 They start each other by module name (`python -m ap1_mapping.…`), never by file path.
 
+The usual place to run them is the mapping Docker image, where LIO-SAM is already
+built and the folders below are the repo's `bags/` and `maps/`: see
+[docker/README.md, Mapping](../../../../docker/README.md#mapping).
+
 | Command (module) | Does |
 |---|---|
 | `map_bag` (`map_bag.py`) | **Maps any recorded bag** (sim or real): LIO-SAM, map, trajectories, summary. `--bag` is a path or a name in the recordings folder |
-| `map_carla` (`map_carla.py`) | One command for a CARLA map: records and filters a drive into `~/WEAP/bags/carla/`, then maps it with `map_bag`. See [the mapping README](../../README.md) |
+| `map_carla` (`map_carla.py`) | One command for a CARLA map: records and filters a drive into `~/WEAP/bags/carla/` (`$AP1_BAGS/carla`), then maps it with `map_bag`. See [the mapping README](../../README.md) |
 | `run_lio_sam` (`run_lio_sam.py`) | Runs LIO-SAM on one bag and saves the map and trajectories ([below](#bag-replay-and-map-save-script)). `map_bag` calls it |
 | `summarize_run` (`summarize_run.py`) | Prints keyframes, path lengths and map sizes for a run's `results/` folder. `map_bag` calls it |
 | (`preflight.py`, a module) | Shared checks before anything slow: `require_ros`, `require_pkg`, `require_python_module`, `warn_low_disk`, `stop_leftovers`, `wait_for_exit` |
@@ -21,10 +25,11 @@ tests run only with ROS sourced).
 ## Recordings folder
 
 ```
-~/WEAP/bags/               ($AP1_BAGS to use another folder)
+~/WEAP/bags/               ($AP1_BAGS; /ws/bags in the containers = the repo's bags/)
 ├── carla/<date>_<time>_<town>[_short]_raw / _filtered    ← map_carla.py / record_bag.py
 └── kart/<date>_<route>                                    ← recorded on the kart, copied here
 ~/WEAP/maps/<date>_<time>_<name>/                          ← one folder per mapping run
+                           ($AP1_MAPS; /ws/maps in the containers = the repo's maps/)
 ```
 
 ```bash

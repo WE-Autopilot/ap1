@@ -1,0 +1,9 @@
+{
+  "name": "ap1 (all modules)",
+  // Dev images aren't on the registry: build it locally first (cached after the first time)
+  "initializeCommand": "docker buildx bake -f docker/docker-bake.hcl --load all-dev-cpu",
+  "dockerComposeFile": ["../modules/docker-compose.yaml", "../modules/docker-compose.dev.yaml"],
+  "service": "all-dev-cpu",
+  "workspaceFolder": "/ws",
+  "remoteUser": "ubuntu"
+}

@@ -77,6 +77,40 @@ services:
       - planning-log:/ws/log
     command: sleep infinity
 
+  #################### MAPPING ####################
+  # LIO-SAM is already built into the image (/opt/ap1); only msgs and mapping are
+  # built here. bags/ and maps/ are mounted by the extended service.
+  mapping-dev:
+    extends:
+      file: docker-compose.yaml
+      service: mapping
+    profiles: !override [mapping-dev]
+    image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/mapping:cpu-dev
+    volumes:
+      - ../src/msgs:/ws/src/msgs
+      - ../src/mapping:/ws/src/mapping
+      - mapping-build:/ws/build
+      - mapping-install:/ws/install
+      - mapping-log:/ws/log
+    command: sleep infinity
+
+  # CARLA recording (record_bag, map_carla): the CARLA client only exists for
+  # x86_64, so this one runs as amd64 (under Rosetta on Apple Silicon), with its
+  # own build volumes. Set CARLA_HOST in your shell or .env.
+  mapping-dev-amd64:
+    extends:
+      service: mapping-dev
+    profiles: !override [mapping-dev-amd64]
+    image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/mapping:amd64-dev
+    platform: linux/amd64
+    environment:
+      - CARLA_HOST
+    # Same targets as mapping-dev's volumes, so these replace them
+    volumes:
+      - mapping-build-amd64:/ws/build
+      - mapping-install-amd64:/ws/install
+      - mapping-log-amd64:/ws/log
+
   #################### ALL MODULES ####################
   # One container with every module's source. Extends perception's service for
   # the ROS settings and the model and bags mounts.
@@ -92,6 +126,8 @@ services:
       - ../src/perception:/ws/src/perception
       - ../src/control:/ws/src/control
       - ../src/planning:/ws/src/planning
+      - ../src/mapping:/ws/src/mapping
+      - ../maps:/ws/maps
       - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
       - all-build-cpu:/ws/build
       - all-install-cpu:/ws/install
@@ -110,6 +146,8 @@ services:
       - ../src/perception:/ws/src/perception
       - ../src/control:/ws/src/control
       - ../src/planning:/ws/src/planning
+      - ../src/mapping:/ws/src/mapping
+      - ../maps:/ws/maps
       - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
       - all-build-gpu:/ws/build
       - all-install-gpu:/ws/install
@@ -131,6 +169,12 @@ volumes:
   planning-build:
   planning-install:
   planning-log:
+  mapping-build:
+  mapping-install:
+  mapping-log:
+  mapping-build-amd64:
+  mapping-install-amd64:
+  mapping-log-amd64:
   all-build-cpu:
   all-install-cpu:
   all-log-cpu:

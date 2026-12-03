@@ -11,6 +11,7 @@
 # Models and bags are mounted at runtime, never baked into images
 **/*.onnx
 bags
+maps
 *.bag
 *.db3
 *.mcap

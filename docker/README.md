@@ -13,7 +13,7 @@ Perception images come in two variants built from the same files:
 
 Both variants run the same perception code with different dependencies. The
 YOLO node's `device` parameter selects the hardware. See
-[Control and planning](#control-and-planning) for the CPU-only services.
+[Control and planning](#control-and-planning) and [Mapping](#mapping) for the CPU-only services.
 
 ## Setup
 
@@ -257,13 +257,69 @@ ros2 run ap1_planning planner_node --ros-args --params-file /ws/src/planning/con
 Press Ctrl+C to stop the foreground node. From the host, use
 `docker compose stop control-dev planning-dev` to stop the dev containers.
 
+### Mapping
+
+Mapping runs offline (never on the car), so it isn't in the all-modules images
+and its deploy service starts nothing by itself. LIO-SAM is built into every
+mapping image (`/opt/ap1`, from WE-Autopilot's fork, see
+`docker/mapping.Dockerfile`), so there's nothing to clone, patch or build for it.
+Recordings come from the repo's `bags/` (`/ws/bags`) and maps are written to its
+`maps/` (`/ws/maps`).
+
+| Service | Image | For |
+|---|---|---|
+| `mapping` | `mapping:cpu` | one-off runs, e.g. mapping a bag; what CI tests |
+| `mapping-dev` | `mapping:cpu-dev` | working on `ap1_mapping` |
+| `mapping-dev-amd64` | `mapping:amd64-dev` | CARLA recording: the CARLA client only exists for x86_64 (runs under Rosetta on Apple Silicon) |
+
+Map a bag with the deploy image:
+
+```bash
+docker buildx bake -f docker/docker-bake.hcl --load mapping
+docker compose run --rm mapping ros2 run ap1_mapping map_bag --bag kart/<name>
+```
+
+Dev container for mapping only (`all-dev-cpu` has mapping too, see [All modules](#all-modules)):
+
+```bash
+docker buildx bake -f docker/docker-bake.hcl --load mapping-dev
+docker compose up -d mapping-dev
+docker compose exec mapping-dev bash
+```
+
+In that shell, build `ap1_msgs` and `ap1_mapping` (LIO-SAM is already in the
+image), then use the tools:
+
+```bash
+cd /ws
+colcon build --symlink-install
+source install/setup.bash
+ros2 run ap1_mapping map_bag --bag carla/<name>_filtered
+```
+
+To record from CARLA, use `mapping-dev-amd64` the same way, with `CARLA_HOST`
+set in your shell or `.env`. It has its own build volumes, so the two dev
+containers never overwrite each other's builds:
+
+```bash
+docker buildx bake -f docker/docker-bake.hcl --load mapping-dev-amd64
+docker compose up -d mapping-dev-amd64
+docker compose exec mapping-dev-amd64 bash
+```
+
+Then `ros2 run ap1_mapping map_carla --map Town01 --short` (after the same
+`colcon build`) records into `bags/carla/` and maps the result.
+
 ### All modules
 
 The `all` images bundle the containerized modules from the same commit with one
 shared build of `ap1_msgs`.
 
 For development, `all-dev-cpu` and `all-dev-gpu` are single containers with the
-module sources and shared messages mounted at `/ws/src`.
+module sources and shared messages mounted at `/ws/src`. They also include
+mapping (with LIO-SAM prebuilt) and mount `maps/`; `all-deploy` doesn't, since
+mapping never runs on the car. The repo's `.devcontainer/devcontainer.json`
+opens `all-dev-cpu`, building its image first.
 Build and run everything from one shell:
 
 ```bash
@@ -345,6 +401,7 @@ Never pip-install `numpy`: ROS's `cv_bridge` is built against Ubuntu's numpy
 .env.example                  template for local Compose settings (Setup step 4)
 .dockerignore                 keeps bags and build output out of images
 bags/                         recordings, mounted at /ws/bags (contents gitignored)
+maps/                         mapping output, mounted at /ws/maps (contents gitignored)
 modules/                      how modules run and which hardware variants they support
   docker-compose.yaml         deploy services: mounts, networking, launch commands
   docker-compose.dev.yaml     dev services: extend deploy and mount source
