@@ -94,11 +94,17 @@ def generate_launch_description():
         name='ap1_yolo',
         output='log',
     )
-    ufld_ground = CriticalNode(
+    # Settings (camera topics, rate) come from road_seg.yaml; device follows AP1_GPU
+    # like perception/launch/road_seg.launch.py
+    road_seg_config = os.path.join(
+        get_package_share_directory('ap1_perception'), 'config', 'road_seg.yaml')
+    road_seg_device = {'1': 'cuda', '0': 'cpu'}.get(os.environ.get('AP1_GPU'), 'auto')
+    road_seg = CriticalNode(
         package='ap1_perception',
-        executable='ufld_ground_node',
-        name='ap1_ufld_ground',
+        executable='road_seg_node',
+        name='ap1_road_seg',
         output='log',
+        parameters=[road_seg_config, {'device': road_seg_device}],
     )
 
     # == CONSOLE NODE ==
@@ -126,7 +132,7 @@ def generate_launch_description():
         control,
         planner,
         yolo,
-        ufld_ground,
+        road_seg,
         console,
         # mapping
     ])

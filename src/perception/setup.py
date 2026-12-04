@@ -25,10 +25,6 @@ setup(
         (os.path.join('share', package_name, 'test', 'deploy'),
             glob('test/deploy/*.py') + ['test/deploy/pytest.ini']),
     ],
-    # include models inside package data
-    package_data={
-        package_name: ['ufld/model.onnx', 'ufld/config.py'],
-    },
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='tygo',
@@ -43,7 +39,6 @@ setup(
     entry_points={
         'console_scripts': [
             'yolo_node = ap1_perception.yolo_node:main',
-            'ufld_ground_node = ap1_perception.ufld_ground_node:main',
             'road_seg_node = ap1_perception.road_seg_node:main',
         ],
     },
