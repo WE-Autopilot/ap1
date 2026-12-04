@@ -81,7 +81,7 @@ def generate_launch_description():
             description='Path to a YOLO .onnx model; empty uses the one installed with the package'),
         DeclareLaunchArgument(
             'device', default_value=default_device,
-            description="'cuda' (fail if no GPU), 'cpu', or 'auto' (GPU when available)"),
+            description="'cuda' (fail if unavailable), 'cpu', or 'auto' (CUDA if available, else CPU)"),
     ]
 
     return LaunchDescription(args + env_actions + [OpaqueFunction(function=_yolo_node)])
