@@ -2,6 +2,10 @@
 # mounts the module's source. Each service's command defines its startup behavior.
 # Dev images have no prebuilt workspace: everything in /ws/src is built in the
 # container with colcon, including ap1_msgs.
+# colcon.meta (per-package cmake-args: Release, BUILD_TESTING) is mounted at /ws,
+# where colcon builds and looks for it; the rest of the repo root isn't mounted.
+# docker/config/colcon-defaults.yaml gives every `colcon build` --symlink-install
+# and compile_commands.json export.
 #
 # extends merges profiles with the extended service's, so every service here
 # replaces them with !override. Otherwise `--profile perception-cpu` would
@@ -19,6 +23,8 @@ services:
     restart: "no"
     volumes:
       - ../src/msgs:/ws/src/msgs
+      - ../colcon.meta:/ws/colcon.meta:ro
+      - ../docker/config/colcon-defaults.yaml:/home/ubuntu/.colcon/defaults.yaml:ro
       - ../src/perception:/ws/src/perception
       # Hide the native-setup pyproject.toml: its [project] table breaks
       # colcon builds (see docker/perception.Dockerfile)
@@ -38,6 +44,8 @@ services:
     restart: "no"
     volumes:
       - ../src/msgs:/ws/src/msgs
+      - ../colcon.meta:/ws/colcon.meta:ro
+      - ../docker/config/colcon-defaults.yaml:/home/ubuntu/.colcon/defaults.yaml:ro
       - ../src/perception:/ws/src/perception
       - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
       - perception-build-gpu:/ws/build
@@ -55,6 +63,8 @@ services:
     restart: "no"
     volumes:
       - ../src/msgs:/ws/src/msgs
+      - ../colcon.meta:/ws/colcon.meta:ro
+      - ../docker/config/colcon-defaults.yaml:/home/ubuntu/.colcon/defaults.yaml:ro
       - ../src/control:/ws/src/control
       - control-build:/ws/build
       - control-install:/ws/install
@@ -71,6 +81,8 @@ services:
     restart: "no"
     volumes:
       - ../src/msgs:/ws/src/msgs
+      - ../colcon.meta:/ws/colcon.meta:ro
+      - ../docker/config/colcon-defaults.yaml:/home/ubuntu/.colcon/defaults.yaml:ro
       - ../src/planning:/ws/src/planning
       - planning-build:/ws/build
       - planning-install:/ws/install
@@ -88,6 +100,8 @@ services:
     image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/mapping:cpu-dev
     volumes:
       - ../src/msgs:/ws/src/msgs
+      - ../colcon.meta:/ws/colcon.meta:ro
+      - ../docker/config/colcon-defaults.yaml:/home/ubuntu/.colcon/defaults.yaml:ro
       - ../src/mapping:/ws/src/mapping
       - mapping-build:/ws/build
       - mapping-install:/ws/install
@@ -123,6 +137,8 @@ services:
     restart: "no"
     volumes:
       - ../src/msgs:/ws/src/msgs
+      - ../colcon.meta:/ws/colcon.meta:ro
+      - ../docker/config/colcon-defaults.yaml:/home/ubuntu/.colcon/defaults.yaml:ro
       - ../src/perception:/ws/src/perception
       - ../src/control:/ws/src/control
       - ../src/planning:/ws/src/planning
@@ -143,6 +159,8 @@ services:
     restart: "no"
     volumes:
       - ../src/msgs:/ws/src/msgs
+      - ../colcon.meta:/ws/colcon.meta:ro
+      - ../docker/config/colcon-defaults.yaml:/home/ubuntu/.colcon/defaults.yaml:ro
       - ../src/perception:/ws/src/perception
       - ../src/control:/ws/src/control
       - ../src/planning:/ws/src/planning
