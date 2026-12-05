@@ -165,6 +165,16 @@ services:
       - all-log-cpu:/ws/log
     command: sleep infinity
 
+  # all-dev-cpu with the whole repo at /ws: .git, docker/, scripts/, tools/ as
+  # well (the IDE's default, .devcontainer/devcontainer.json). Same packages, so
+  # same build volumes: run one of the two at a time.
+  all-dev-full-cpu:
+    extends:
+      service: all-dev-cpu
+    profiles: !override [all-dev-full-cpu]
+    volumes:
+      - ..:/ws
+
   all-dev-gpu:
     extends:
       file: docker-compose.yaml

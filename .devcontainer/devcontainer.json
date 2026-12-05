@@ -1,9 +1,11 @@
 {
-  "name": "ap1 (all modules)",
+  "name": "ap1 (whole repo)",
+  // all-dev-full-cpu: the whole repo at /ws (git works inside). modules/devcontainer.json
+  // opens all-dev-cpu instead, with only the module source folders.
   // Dev images aren't on the registry: build it locally first (cached after the first time)
   "initializeCommand": "docker buildx bake -f docker/docker-bake.hcl --load all-dev-cpu",
   "dockerComposeFile": ["../modules/docker-compose.yaml", "../modules/docker-compose.dev.yaml"],
-  "service": "all-dev-cpu",
+  "service": "all-dev-full-cpu",
   "workspaceFolder": "/ws",
   "remoteUser": "ubuntu",
   // Once, when the container is created: build the workspace. Lifecycle commands
