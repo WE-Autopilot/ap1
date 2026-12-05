@@ -89,6 +89,24 @@ services:
       - planning-log:/ws/log
     command: sleep infinity
 
+  #################### LOCALIZATION ####################
+  localization-dev:
+    extends:
+      file: docker-compose.yaml
+      service: localization
+    profiles: !override [localization-dev]
+    image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/localization:cpu-dev
+    restart: "no"
+    volumes:
+      - ../src/msgs:/ws/src/msgs
+      - ../colcon.meta:/ws/colcon.meta:ro
+      - ../docker/config/colcon-defaults.yaml:/home/ubuntu/.colcon/defaults.yaml:ro
+      - ../src/localization:/ws/src/localization
+      - localization-build:/ws/build
+      - localization-install:/ws/install
+      - localization-log:/ws/log
+    command: sleep infinity
+
   #################### MAPPING ####################
   # LIO-SAM is already built into the image (/opt/ap1); only msgs and mapping are
   # built here. bags/ and maps/ are mounted by the extended service.
@@ -142,6 +160,7 @@ services:
       - ../src/perception:/ws/src/perception
       - ../src/control:/ws/src/control
       - ../src/planning:/ws/src/planning
+      - ../src/localization:/ws/src/localization
       - ../src/mapping:/ws/src/mapping
       - ../maps:/ws/maps
       - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
@@ -164,6 +183,7 @@ services:
       - ../src/perception:/ws/src/perception
       - ../src/control:/ws/src/control
       - ../src/planning:/ws/src/planning
+      - ../src/localization:/ws/src/localization
       - ../src/mapping:/ws/src/mapping
       - ../maps:/ws/maps
       - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
@@ -187,6 +207,9 @@ volumes:
   planning-build:
   planning-install:
   planning-log:
+  localization-build:
+  localization-install:
+  localization-log:
   mapping-build:
   mapping-install:
   mapping-log:

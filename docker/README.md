@@ -13,7 +13,7 @@ Perception images come in two variants built from the same files:
 
 Both variants run the same perception code with different dependencies. The
 YOLO node's `device` parameter selects the hardware. See
-[Control and planning](#control-and-planning) and [Mapping](#mapping) for the CPU-only services.
+[Control and planning](#control-and-planning), [Localization](#localization) and [Mapping](#mapping) for the CPU-only services.
 
 ## Setup
 
@@ -257,6 +257,26 @@ ros2 run ap1_planning planner_node --ros-args --params-file /ws/src/planning/con
 Press Ctrl+C to stop the foreground node. From the host, use
 `docker compose stop control-dev planning-dev` to stop the dev containers.
 
+### Localization
+
+CPU deploy and dev images, like control and planning. Its dependencies (PCL,
+`pcl_ros`, Autoware's NDT scan matcher and map loaders) are apt packages that
+rosdep installs from `src/localization/package.xml`.
+
+The `localization` service runs `object_relay_node` (perception objects to
+P&C), localization's only working node so far: `localization_node` is a stub
+until the localization launch file lands, which then becomes the service's
+command.
+
+```bash
+docker buildx bake -f docker/docker-bake.hcl --load localization-dev
+docker compose up -d localization-dev
+docker compose exec localization-dev bash
+```
+
+Build and run inside as for control (`colcon build` from `/ws`). Localization
+is in both all-modules images.
+
 ### Mapping
 
 Mapping runs offline (never on the car), so it isn't in the all-modules images
@@ -443,7 +463,7 @@ stage, after the install.
 Dev build output lives in named volumes, one set per variant
 (`ap1_perception-build-cpu`, `...-gpu`, and the same for `install` and `log`),
 so CPU and GPU dev containers never reuse a build compiled against the other
-image. Control and planning each have one set (e.g. `ap1_planning-build`), and the all-modules
+image. Control, planning and localization each have one set (e.g. `ap1_planning-build`), and the all-modules
 dev containers one per variant (`ap1_all-build-cpu`, ...).
 `docker compose --profile '*' down` keeps them; delete them with
 `docker volume rm` to start clean.
@@ -487,6 +507,8 @@ module, `docker/`, or `src/msgs/`:
   that `control_node` starts with its installed config and stays up.
 - `.github/workflows/planning-images.yml` builds the planning image and checks
   that `planner_node` starts with its installed parameter file and stays up.
+- `.github/workflows/localization-images.yml` builds the localization image and
+  checks that `object_relay_node` starts and stays up.
 
 On `main` they push module images to `ghcr.io/we-autopilot/ap1/<module>`
 with a per-commit tag alongside the regular tag. They also run on pushes to `development`, without pushing

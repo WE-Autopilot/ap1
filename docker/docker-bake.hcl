@@ -59,7 +59,7 @@ group "default" {
 
 // Every per-module deploy image in one command, to check each module builds on its own
 group "modules" {
-  targets = ["perception-cpu", "control", "planning", "mapping"]
+  targets = ["perception-cpu", "control", "planning", "localization", "mapping"]
 }
 
 ############################ base ############################
@@ -231,6 +231,54 @@ target "planning-dev" {
   tags = ["${AP1_REGISTRY}/planning:cpu-dev"]
 }
 
+######################### localization #########################
+// CPU only.
+
+target "localization-source" {
+  context    = "."
+  dockerfile = "docker/localization.Dockerfile"
+  target     = "source"
+  contexts   = { base = "target:base-cpu" }
+  cache-from = cache_from(["localization", "all-gpu"])
+}
+
+target "localization-deps" {
+  context    = "."
+  dockerfile = "docker/localization.Dockerfile"
+  target     = "dependencies"
+  contexts   = { base = "target:base-cpu" }
+  cache-from = cache_from(["localization"])
+}
+
+// Deploy image: what runs on the car / in integration tests
+target "localization" {
+  context    = "."
+  dockerfile = "docker/base.Dockerfile"
+  target     = "deploy"
+  contexts = {
+    "module-source" = "target:localization-source"
+    "module-deps"   = "target:localization-deps"
+  }
+  tags = compact([
+    "${AP1_REGISTRY}/localization:cpu",
+    notequal(GIT_SHA, "") ? "${AP1_REGISTRY}/localization:cpu-${GIT_SHA}" : "",
+  ])
+  cache-from = cache_from(["localization"])
+  cache-to   = cache_to("localization")
+}
+
+// Dev image: dependencies + dev tools; source is mounted and built at runtime
+target "localization-dev" {
+  context    = "."
+  dockerfile = "docker/base.Dockerfile"
+  target     = "develop"
+  contexts = {
+    "module-source" = "target:localization-source"
+    "module-deps"   = "target:localization-deps"
+  }
+  tags = ["${AP1_REGISTRY}/localization:cpu-dev"]
+}
+
 ########################## mapping ##########################
 // CPU only, not in the all-modules images: mapping runs offline, never on the car.
 // LIO-SAM is built into mapping-deps (docker/mapping.Dockerfile).
@@ -324,7 +372,8 @@ target "mapping-dev-amd64" {
 // The module dependencies stages are stacked instead: each one is built with
 // the previous module's stage as its `base`.
 // Adding a module: a COPY line in all.Dockerfile, its source in all-source's
-// contexts, and one more step in the all-deps stack.
+// contexts, and one more step in the all-deps stack (only if its dependencies
+// stage installs something: localization's is empty, so it isn't stacked).
 // Mapping is in all-dev only (all-dev-source, all-dev-deps): it never runs on the car.
 // Both are matrixed so rosdep_scan resolves package.xml conditions with the
 // variant's AP1_GPU (onnxruntime vs onnxruntime-gpu).
@@ -339,8 +388,9 @@ target "all-source" {
     base                = "target:base-${v.name}"
     "perception-source" = "target:perception-source-${v.name}"
     // CPU-only source targets can be reused across hardware variants.
-    "control-source"  = "target:control-source"
-    "planning-source" = "target:planning-source"
+    "control-source"      = "target:control-source"
+    "planning-source"     = "target:planning-source"
+    "localization-source" = "target:localization-source"
   }
   cache-from = cache_from(["all-${v.name}"])
 }
@@ -392,9 +442,10 @@ target "all-dev-source" {
   contexts = {
     base                = "target:base-${v.name}"
     "perception-source" = "target:perception-source-${v.name}"
-    "control-source"    = "target:control-source"
-    "planning-source"   = "target:planning-source"
-    "mapping-source"    = "target:mapping-source"
+    "control-source"      = "target:control-source"
+    "planning-source"     = "target:planning-source"
+    "localization-source" = "target:localization-source"
+    "mapping-source"      = "target:mapping-source"
   }
   cache-from = cache_from(["all-${v.name}"])
 }

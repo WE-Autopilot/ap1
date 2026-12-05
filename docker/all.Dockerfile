@@ -8,6 +8,7 @@ FROM base AS source
 COPY --from=perception-source ${AP1_WS}/src ${AP1_WS}/src
 COPY --from=control-source ${AP1_WS}/src ${AP1_WS}/src
 COPY --from=planning-source ${AP1_WS}/src ${AP1_WS}/src
+COPY --from=localization-source ${AP1_WS}/src ${AP1_WS}/src
 
 ######################## dev-source ########################
 # all-dev only: every module above plus mapping. Mapping runs offline, never on

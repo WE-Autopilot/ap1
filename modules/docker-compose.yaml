@@ -70,6 +70,17 @@ services:
       ros2 run ap1_planning planner_node
       --ros-args --params-file /opt/ap1/share/ap1_planning/config/planner.yaml
 
+  #################### LOCALIZATION ####################
+  # object_relay_node is localization's only working node so far (perception
+  # objects -> P&C). localization_node is a stub; the localization launch file
+  # (M&L PR #125) replaces this command when it lands.
+  localization:
+    <<: *ros
+    profiles: [localization]
+    image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/localization:cpu${AP1_TAG_SUFFIX:-}
+    restart: unless-stopped
+    command: ros2 run ap1_localization object_relay_node
+
   #################### MAPPING ####################
   # Offline only (never on the car), so nothing starts by itself: run one command
   # at a time, e.g.
@@ -107,5 +118,11 @@ services:
   all-planning:
     extends:
       service: planning
+    profiles: !override [all-deploy]
+    image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/all:gpu${AP1_TAG_SUFFIX:-}
+
+  all-localization:
+    extends:
+      service: localization
     profiles: !override [all-deploy]
     image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/all:gpu${AP1_TAG_SUFFIX:-}
