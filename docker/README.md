@@ -449,7 +449,7 @@ docker/                       how images are built
   <module>.Dockerfile         module sources and extra dependencies
   all.Dockerfile              merges every module's sources for the all-modules images
   docker-bake.hcl             build graph: variants x targets (used locally and by CI)
-  config/                     entrypoint, shell env, pip version pins, pyproject mask
+  config/                     entrypoint, shell env, pip version pins, colcon defaults
 ```
 
 ## How the build works

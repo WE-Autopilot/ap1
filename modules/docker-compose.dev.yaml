@@ -26,9 +26,6 @@ services:
       - ../colcon.meta:/ws/colcon.meta:ro
       - ../docker/config/colcon-defaults.yaml:/home/ubuntu/.colcon/defaults.yaml:ro
       - ../src/perception:/ws/src/perception
-      # Hide the native-setup pyproject.toml: its [project] table breaks
-      # colcon builds (see docker/perception.Dockerfile)
-      - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
       # Named volumes keep incremental colcon builds across container restarts
       - perception-build-cpu:/ws/build
       - perception-install-cpu:/ws/install
@@ -47,7 +44,6 @@ services:
       - ../colcon.meta:/ws/colcon.meta:ro
       - ../docker/config/colcon-defaults.yaml:/home/ubuntu/.colcon/defaults.yaml:ro
       - ../src/perception:/ws/src/perception
-      - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
       - perception-build-gpu:/ws/build
       - perception-install-gpu:/ws/install
       - perception-log-gpu:/ws/log
@@ -164,7 +160,6 @@ services:
       - ../src/mapping:/ws/src/mapping
       - ../src/bringup:/ws/src/bringup
       - ../maps:/ws/maps
-      - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
       - all-build-cpu:/ws/build
       - all-install-cpu:/ws/install
       - all-log-cpu:/ws/log
@@ -188,7 +183,6 @@ services:
       - ../src/mapping:/ws/src/mapping
       - ../src/bringup:/ws/src/bringup
       - ../maps:/ws/maps
-      - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
       - all-build-gpu:/ws/build
       - all-install-gpu:/ws/install
       - all-log-gpu:/ws/log

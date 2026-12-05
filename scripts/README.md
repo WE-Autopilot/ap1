@@ -9,10 +9,11 @@ Mapping scripts moved to [src/mapping/ap1_mapping/map_generation/](../src/mappin
 `realsense_imu_bag_summary.py` summarizes accel/gyro streams in a RealSense
 `.bag` file:
 
+It needs `pyrealsense2`, which isn't in the images; in a dev container:
+
 ```bash
-cd ~/weap/ap1/src/perception
-.venv/bin/python ~/weap/ap1/scripts/realsense_imu_bag_summary.py \
-  /mnt/c/Users/LukeB/Downloads/20260323_151704.bag
+pip install pyrealsense2 --break-system-packages
+python3 scripts/realsense_imu_bag_summary.py bags/20260323_151704.bag
 ```
 
 The `20260323_151704.bag` recording is motion-only. It can validate accel/gyro
