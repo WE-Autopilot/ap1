@@ -15,6 +15,9 @@
   // run in a non-interactive shell, so ROS is sourced by hand. A failed build
   // doesn't stop the container from opening; fix it and run colcon build again.
   "postCreateCommand": "bash -c 'source /usr/local/share/ap1/ap1_env.sh && cd /ws && colcon build || echo \"colcon build failed: see above\"'",
+  // Open the IDE only after that build, so its terminals start with /ws/install
+  // already sourced (ap1_env.sh only sources what exists when a shell opens)
+  "waitFor": "postCreateCommand",
   // Every start: merge each package's compile_commands.json into the one the IDE
   // opens (/ws/build/compile_commands.json), picking up new packages
   "postStartCommand": "cd /ws && python3 -c \"import json,glob; json.dump(sum((json.load(open(f)) for f in glob.glob('build/*/compile_commands.json')),[]), open('build/compile_commands.json','w'), indent=1)\""
