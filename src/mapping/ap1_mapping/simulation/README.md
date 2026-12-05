@@ -32,7 +32,7 @@ With CARLA running:
 source /opt/ros/jazzy/setup.bash
 python3 -m pip install -r src/mapping/ap1_mapping/simulation/requirements.txt --break-system-packages  # once
 ros2 run ap1_mapping record_bag --filter            # record, then filter -> *_raw and *_filtered
-ros2 bag play ~/WEAP/bags/carla/<name>_filtered --clock    # play it into LIO-SAM
+ros2 bag play /ws/bags/carla/<name>_filtered --clock    # play it into LIO-SAM
 ```
 
 To build a map in one command (record, filter, LIO-SAM, summary), use

@@ -13,6 +13,7 @@ Each check exits with a message saying how to fix it, so a long run never dies
 """
 import importlib.util
 import os
+import pathlib
 import shutil
 import subprocess
 import sys
@@ -21,6 +22,14 @@ import time
 
 def die(msg):
     sys.exit(f'error: {msg}')
+
+
+def env_dir(name):
+    """The folder in $AP1_BAGS / $AP1_MAPS. The mapping and all-dev images set them to
+    /ws/bags and /ws/maps, which compose mounts from the repo's bags/ and maps/."""
+    if not os.environ.get(name):
+        die(f'${name} isn\'t set: run this in a mapping or all-dev container (their images set it)')
+    return pathlib.Path(os.environ[name])
 
 
 def require_ros():

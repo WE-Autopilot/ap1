@@ -20,8 +20,8 @@ slice in step with the IMU.
 
 ## Bag names
 
-Bags live outside Git, in the recordings folder's CARLA part, `~/WEAP/bags/carla/` (`bag_dir` in
-[config/recording.yaml](../config/recording.yaml), or `--bag-dir`). Names are
+Bags stay out of Git, in the repo's `bags/carla/` (`$AP1_BAGS/carla`, i.e.
+`/ws/bags/carla` in the containers), or `--bag-dir`. Names are
 `<date>_<map>_<lidar>-v<N>_<imu>-v<N>[_short]_<raw|filtered>`, where each sensor
 is its config's file name (underscores dropped) and `N` is its `version`, e.g.
 `2026-10-29_town01_airylite-v1_cv7ahrs-v1_raw`.

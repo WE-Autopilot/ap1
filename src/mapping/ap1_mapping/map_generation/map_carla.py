@@ -5,8 +5,8 @@ map_carla.py · One command for a CARLA map: record → filter → map.
   Run:        ros2 run ap1_mapping map_carla --map <Town> [--short] [--name <text>] [options]
   Example:    ros2 run ap1_mapping map_carla --map Town01 --short --name imu_test
   Input:      a running CARLA (0.9.16) at --host
-  Output:     bags  ~/WEAP/bags/carla/<date>_<time>_<name>_raw and _filtered
-              map   ~/WEAP/maps/<date>_<time>_<name>/   (same layout as map_bag.py)
+  Output:     bags  $AP1_BAGS/carla/<date>_<time>_<name>_raw and _filtered
+              map   $AP1_MAPS/<date>_<time>_<name>/   (same layout as map_bag.py)
               <name> is --name, or the town (e.g. town01_short)
   Calls:      ap1_mapping.simulation.record_bag --filter (record + filter, via python -m),
               then map_bag.py's setup_run() and map_run() (LIO-SAM + summary)

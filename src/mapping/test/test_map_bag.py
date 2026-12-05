@@ -114,5 +114,15 @@ def test_maps_root_follows_ap1_maps(monkeypatch, tmp_path):
 
 def test_maps_root_is_restored_after_the_override():
     # runs after the test above: the module must match the real environment again
-    expected = pathlib.Path(os.environ.get('AP1_MAPS', '~/WEAP/maps')).expanduser()
-    assert map_bag.MAPS_ROOT == expected
+    assert map_bag.MAPS_ROOT == pathlib.Path(os.environ['AP1_MAPS'])
+
+
+def test_maps_root_needs_ap1_maps(monkeypatch):
+    # no fallback folder: outside the images there's nowhere sensible to put maps
+    monkeypatch.delenv('AP1_MAPS')
+    try:
+        with pytest.raises(SystemExit, match='AP1_MAPS'):
+            importlib.reload(map_bag)
+    finally:
+        monkeypatch.undo()
+        importlib.reload(map_bag)

@@ -1,7 +1,7 @@
 """Loads the localization map: Autoware's point cloud map loader + map projection loader.
 
-The .pcd lives outside the repo (too big for git). By default it's the team map at
-~/WEAP/maps/ap1_map/pointcloud_map.pcd, but any .pcd works, e.g. a
+The .pcd isn't in git (too big). By default it's the team map in the repo's maps/
+folder, /ws/maps/ap1_map/pointcloud_map.pcd in all-dev, but any .pcd works, e.g. a
 map_carla.py output. The projector info (Local, no GNSS) is in config/.
 
     ros2 launch ap1_localization map_loader.launch.py
@@ -76,7 +76,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument(
             'pointcloud_map',
-            default_value=os.path.expanduser('~/WEAP/maps/ap1_map/pointcloud_map.pcd'),
+            default_value='/ws/maps/ap1_map/pointcloud_map.pcd',
             description='Point cloud map (.pcd)'),
         DeclareLaunchArgument(
             'pointcloud_map_metadata', default_value='none',

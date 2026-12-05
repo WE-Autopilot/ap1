@@ -18,13 +18,11 @@ def write_config(tmp_path, **changes):
     return str(path)
 
 
-def test_shipped_config_has_the_ticket_values(monkeypatch):
-    monkeypatch.delenv('AP1_BAGS', raising=False)
+def test_shipped_config_has_the_ticket_values():
     cfg = recording_settings(DEFAULT_RECORDING, {})
     assert cfg['tick_s'] == 0.01
     assert cfg['speed_kmh'] == 10.0
     assert cfg['map'] == 'Town01'
-    assert cfg['bag_dir'] == os.path.expanduser('~/WEAP/bags/carla')
 
 
 def test_flags_override_the_config_and_absent_flags_do_not():
@@ -113,6 +111,13 @@ def test_missing_mount_names_the_mounts_file(tmp_path):
 def test_bag_dir_follows_ap1_bags(monkeypatch, tmp_path):
     monkeypatch.setenv('AP1_BAGS', str(tmp_path))
     assert recording_settings(DEFAULT_RECORDING, {})['bag_dir'] == str(tmp_path / 'carla')
+
+
+def test_bag_dir_needs_ap1_bags(monkeypatch):
+    # no fallback folder: outside the images there's nowhere sensible to put bags
+    monkeypatch.delenv('AP1_BAGS', raising=False)
+    with pytest.raises(SystemExit, match='AP1_BAGS'):
+        recording_settings(DEFAULT_RECORDING, {})
 
 
 def test_bag_dir_flag_beats_ap1_bags(monkeypatch, tmp_path):

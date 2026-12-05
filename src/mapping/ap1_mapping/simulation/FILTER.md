@@ -11,7 +11,7 @@ the sensor configs it applies are described in [config/](config/README.md#adding
 The commands below use a bag name (naming: [recorder/](recorder/README.md#bag-names)):
 
 ```bash
-BAG=~/WEAP/bags/2026-10-29_town01_airylite-v1_cv7ahrs-v1
+BAG=/ws/bags/carla/2026-10-29_town01_airylite-v1_cv7ahrs-v1
 ```
 
 ## Running the filter

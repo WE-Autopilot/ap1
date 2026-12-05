@@ -14,7 +14,7 @@ built and the folders below are the repo's `bags/` and `maps/`: see
 | Command (module) | Does |
 |---|---|
 | `map_bag` (`map_bag.py`) | **Maps any recorded bag** (sim or real): LIO-SAM, map, trajectories, summary. `--bag` is a path or a name in the recordings folder |
-| `map_carla` (`map_carla.py`) | One command for a CARLA map: records and filters a drive into `~/WEAP/bags/carla/` (`$AP1_BAGS/carla`), then maps it with `map_bag`. See [the mapping README](../../README.md) |
+| `map_carla` (`map_carla.py`) | One command for a CARLA map: records and filters a drive into `bags/carla/` (`$AP1_BAGS/carla`), then maps it with `map_bag`. See [the mapping README](../../README.md) |
 | `run_lio_sam` (`run_lio_sam.py`) | Runs LIO-SAM on one bag and saves the map and trajectories ([below](#bag-replay-and-map-save-script)). `map_bag` calls it |
 | `summarize_run` (`summarize_run.py`) | Prints keyframes, path lengths and map sizes for a run's `results/` folder. `map_bag` calls it |
 | (`preflight.py`, a module) | Shared checks before anything slow: `require_ros`, `require_pkg`, `require_python_module`, `warn_low_disk`, `stop_leftovers`, `wait_for_exit` |
@@ -25,11 +25,11 @@ tests run only with ROS sourced).
 ## Recordings folder
 
 ```
-~/WEAP/bags/               ($AP1_BAGS; /ws/bags in the containers = the repo's bags/)
+bags/                      (the repo's; /ws/bags in the containers = $AP1_BAGS)
 ├── carla/<date>_<time>_<town>[_short]_raw / _filtered    ← map_carla.py / record_bag.py
 └── kart/<date>_<route>                                    ← recorded on the kart, copied here
-~/WEAP/maps/<date>_<time>_<name>/                          ← one folder per mapping run
-                           ($AP1_MAPS; /ws/maps in the containers = the repo's maps/)
+maps/<date>_<time>_<name>/                                 ← one folder per mapping run
+                           (the repo's; /ws/maps in the containers = $AP1_MAPS)
 ```
 
 ```bash
@@ -83,7 +83,7 @@ kart has no record + filter step (its drivers already publish ICD topics).
 
 **To do, once the kart's drivers and bringup run:**
 - a kart recording helper (e.g. `record_kart.py`): `ros2 bag record` of exactly
-  the contract's topics into `~/WEAP/bags/kart/<date>_<name>`;
+  the contract's topics into `bags/kart/<date>_<name>`;
 - a `--setup kart` shortcut on `map_bag` that picks `lio_sam_kart.yaml` and
   `mounts_kart.yaml`, once the kart params exist.
 

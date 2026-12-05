@@ -77,8 +77,8 @@ The script checks your setup, records a closed loop, filters it to the kart's
 sensors, runs LIO-SAM at 0.5×, saves the map and prints a summary. Drop
 `--short` to drive every road of the map (much longer, much bigger bags).
 
-The raw and filtered bags go to the recordings folder, `~/WEAP/bags/carla/`
-(or `$AP1_BAGS/carla`); the map goes to `~/WEAP/maps/<date>_<time>_<town>/`.
+The raw and filtered bags go to the repo's `bags/carla/` (`/ws/bags/carla` in
+the containers); the map goes to `maps/<date>_<time>_<town>/` (`/ws/maps/...`).
 
 To map a bag you already recorded, from CARLA or the kart (CARLA not needed):
 
@@ -87,7 +87,7 @@ ros2 run ap1_mapping map_bag --bag carla/<name>_filtered
 ros2 run ap1_mapping map_bag --bag kart/<name> --mounts $(ros2 pkg prefix ap1_mapping)/share/ap1_mapping/config/mounts_kart.yaml
 ```
 
-`--bag` is a path or a name inside `~/WEAP/bags`. What a kart bag must contain,
+`--bag` is a path or a name inside the repo's `bags/` (`/ws/bags`). What a kart bag must contain,
 and why the mounts come from a YAML file instead of the bag: see
 [ap1_mapping/map_generation/README.md](ap1_mapping/map_generation/README.md).
 `--dry-run` prints the commands without running them.
@@ -100,7 +100,7 @@ to match.
 
 ## What you get
 
-Each run gets its own folder, `~/WEAP/maps/<date>_<time>_<map>/`:
+Each run gets its own folder in the repo's `maps/`, `<date>_<time>_<map>/`:
 
 | File | What it is |
 |---|---|
@@ -158,8 +158,8 @@ about 1 m there is normal. Trust evo.
 **2. Look at the map.**
 
 - Quick look: `pcl_viewer results/map/GlobalMap.pcd` (`1`–`5` colors, `+`/`-` point size, `r` reset).
-- Closer check in CloudCompare: open `GlobalMap.pcd` (from Windows:
-  `\\wsl$\Ubuntu\root\WEAP\maps\...`; `wsl -l` gives the distro name).
+- Closer check in CloudCompare: open `GlobalMap.pcd` from the repo's `maps/`
+  folder on your computer (the container writes it there).
   1. Find the start: also open `map/trajectory.pcd`, set Colors → Scalar field →
      `intensity`, point size 5. Blue is the start (at 0, 0, 0), red is the end.
   2. Look for doubled walls: Tools → Segmentation → Cross Section. Set a thin box
@@ -175,8 +175,10 @@ For tuning or debugging, run the pieces yourself and watch in RViz:
 ```bash
 ros2 launch ap1_mapping lio_sam_carla.launch.py          # LIO-SAM + RViz; params_file:=<yaml> rviz:=false
 ros2 bag play <run>/bag_filtered --clock --rate 0.5       # second terminal; space bar pauses
-ros2 service call /lio_sam/save_map lio_sam/srv/SaveMap "{resolution: 0.2, destination: '/WEAP/manual_map'}"
+ros2 service call /lio_sam/save_map lio_sam/srv/SaveMap "{resolution: 0.2, destination: '/../../ws/maps/manual_map'}"
 ```
+LIO-SAM saves to `$HOME` + `destination`, so this lands in `/ws/maps/manual_map`
+(the repo's `maps/`).
 
 `destination` is relative to your home folder, and LIO-SAM deletes that folder
 before writing, so use a new one each time.
@@ -196,8 +198,8 @@ before writing, so use a new one each time.
 | `--params <yaml>` | the installed `config/lio_sam_carla.yaml` | trying other LIO-SAM params |
 | `--mounts <yaml>` | the CARLA car's mounts (`ap1_mapping/simulation/config/mounts.yaml`, installed with the code: after editing it, rebuild unless you use `--symlink-install`) | other sensor mounts (used both to place the CARLA sensors and on `/tf_static` while mapping) |
 | `--name <text>` | the town, e.g. `town01_short` | naming a run: bags `<date>_<time>_<text>_raw/_filtered`, map folder `<date>_<time>_<text>` |
-| `--bag-dir <dir>` | `~/WEAP/bags/carla` | keeping the bags somewhere else |
-| `--out <dir>` | `~/WEAP/maps` | saving runs somewhere else |
+| `--bag-dir <dir>` | `/ws/bags/carla` (`$AP1_BAGS/carla`) | keeping the bags somewhere else |
+| `--out <dir>` | `/ws/maps` (`$AP1_MAPS`) | saving runs somewhere else |
 
 ## When it goes wrong
 

@@ -1,6 +1,7 @@
 # Settings for record_bag.py. Each one has a command-line flag of the same name
-# that overrides it (bag_dir -> --bag-dir). Sensor settings are in airy_lite.yaml
-# and cv7_ahrs.yaml, and mount poses in mounts.yaml.
+# that overrides it (speed_kmh -> --speed-kmh). Bags go to $AP1_BAGS/carla, or
+# --bag-dir. Sensor settings are in airy_lite.yaml and cv7_ahrs.yaml, and mount
+# poses in mounts.yaml.
 
 map: Town01                       # the v0.0 map
 spawn_point: 0                    # index into the map's spawn points; the loop starts and ends here
@@ -23,6 +24,3 @@ lidar_oversample: 2
 # Raw range; the filter crops to the config's dark-target ranges.
 lidar_range_m: 60.0
 
-# Where bags go, unless --out names a path. ~ is expanded. A relative path is
-# taken from the folder you run in, so use an absolute or ~ path here.
-bag_dir: ~/WEAP/bags/carla       # the recordings folder's CARLA part (map_bag.py --bag carla/<name>); $AP1_BAGS/carla if set

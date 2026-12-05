@@ -26,6 +26,7 @@ import queue
 import subprocess
 import sys
 
+from ap1_mapping.map_generation.preflight import env_dir
 from ap1_mapping.simulation.common.sensor_config import (CONFIG_DIR, DEFAULT_IMUS, DEFAULT_LIDARS, ConfigError, INT, NUM,
                                   STR, check_keys, load, require)
 from ap1_mapping.simulation.recorder.bag_writer import BagWriter, bag_base
@@ -39,7 +40,7 @@ DEFAULT_RECORDING = os.path.join(CONFIG_DIR, 'recording.yaml')
 RECORDING_KEYS = {
     'map': STR, 'spawn_point': INT, 'vehicle': STR, 'tick_s': NUM, 'speed_kmh': NUM,
     'settle_s': NUM, 'still_s': NUM, 'lookahead_m': NUM, 'max_off_route_m': NUM, 'stuck_s': NUM,
-    'sensor_timeout_s': NUM, 'lidar_oversample': INT, 'lidar_range_m': NUM, 'bag_dir': STR,
+    'sensor_timeout_s': NUM, 'lidar_oversample': INT, 'lidar_range_m': NUM,
 }
 
 
@@ -62,10 +63,9 @@ def recording_settings(path, flags):
     for key in ('settle_s', 'still_s'):
         if cfg[key] < 0:
             raise SystemExit(f'{key} can\'t be negative, got {cfg[key]}')
-    # $AP1_BAGS (set in the containers) replaces the config's bag_dir; --bag-dir still wins
-    if flags.get('bag_dir') is None and os.environ.get('AP1_BAGS'):
-        cfg['bag_dir'] = os.path.join(os.environ['AP1_BAGS'], 'carla')
-    cfg['bag_dir'] = os.path.abspath(os.path.expanduser(cfg['bag_dir']))
+    # Bags go to $AP1_BAGS/carla (the repo's bags/carla), unless --bag-dir names a folder
+    bag_dir = flags.get('bag_dir') or env_dir('AP1_BAGS') / 'carla'
+    cfg['bag_dir'] = os.path.abspath(os.path.expanduser(bag_dir))
     return cfg
 
 
@@ -100,7 +100,7 @@ def parse_args(argv=None):
     g.add_argument('--sensor-timeout-s', type=float, help='stop if a stream goes quiet this long (s)')
     g.add_argument('--lidar-oversample', type=int, help='rays per config azimuth bin')
     g.add_argument('--lidar-range-m', type=float, help='raw lidar range (m)')
-    g.add_argument('--bag-dir', help='folder for bags')
+    g.add_argument('--bag-dir', help='folder for bags (default: $AP1_BAGS/carla)')
     return p.parse_args(argv)
 
 
