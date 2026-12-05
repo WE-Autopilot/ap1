@@ -126,3 +126,13 @@ services:
       service: localization
     profiles: !override [all-deploy]
     image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/all:gpu${AP1_TAG_SUFFIX:-}
+
+  # foxglove_bridge (in every image, from base.Dockerfile): the Foxglove app
+  # connects to ws://<car>:8765 to view topics and publish commands (replaces
+  # the console). This image has ap1_msgs, so AP1 types can be shown and published.
+  all-foxglove:
+    <<: *ros
+    profiles: [all-deploy]
+    image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/all:gpu${AP1_TAG_SUFFIX:-}
+    restart: unless-stopped
+    command: ros2 launch foxglove_bridge foxglove_bridge_launch.xml

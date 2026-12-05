@@ -31,7 +31,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
     LC_ALL=C.UTF-8 \
     TZ=Etc/UTC
 
-# setup ROS 2 apt repository sources and install ros-base
+# setup ROS 2 apt repository sources and install ros-base, plus foxglove_bridge
+# in every image so the Foxglove app can connect to any container or the car
 RUN apt-get update && \
     apt-get install -y --no-install-recommends ca-certificates curl tzdata && \
     curl -fsSL -o /tmp/ros2-apt-source.deb \
@@ -40,7 +41,7 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends /tmp/ros2-apt-source.deb && \
     rm -f /tmp/ros2-apt-source.deb && \
     apt-get update && \
-    apt-get install -y --no-install-recommends "ros-${ROS_DISTRO}-ros-base" && \
+    apt-get install -y --no-install-recommends "ros-${ROS_DISTRO}-ros-base" "ros-${ROS_DISTRO}-foxglove-bridge" && \
     rm -rf /var/lib/apt/lists/*
 
 # install bootstrap tools

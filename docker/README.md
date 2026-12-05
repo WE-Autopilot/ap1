@@ -277,6 +277,24 @@ docker compose exec localization-dev bash
 Build and run inside as for control (`colcon build` from `/ws`). Localization
 is in both all-modules images.
 
+### Foxglove
+
+Every image includes `foxglove_bridge` (installed in `base.Dockerfile`), which
+the Foxglove app connects to for viewing ROS topics and publishing commands. It
+replaces the console. With host networking, one bridge sees every container's
+topics, and only one can run per machine (they'd share port 8765).
+
+- **Dev:** run it in any dev container, after building `ap1_msgs` there so it
+  can serve AP1's message types:
+  `ros2 launch foxglove_bridge foxglove_bridge_launch.xml`
+- **Car:** the `all-deploy` profile includes `all-foxglove`, which runs the
+  bridge from the `all` image.
+
+In the app: Open connection → Foxglove WebSocket → `ws://127.0.0.1:8765` (or the
+car's address). On macOS, turn on Docker Desktop's host networking first
+(Settings → Resources → Network; needs a signed-in Docker account), or the app
+can't reach the port.
+
 ### Mapping
 
 Mapping runs offline (never on the car), so it isn't in the all-modules images
