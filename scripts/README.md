@@ -4,29 +4,6 @@ Mapping scripts moved to [src/mapping/ap1_mapping/map_generation/](../src/mappin
 
 ## Other
 
-## Software smoke test
-
-`software_smoke_test.sh` validates the AP1 software stack up to the hardware
-boundary using synthetic inputs:
-
-```bash
-AP1_WORKSPACE=~/weap/ap1 ./scripts/software_smoke_test.sh
-```
-
-It checks that these topics publish at least once:
-
-```text
-/ap1/mapping/odometer
-/ap1/mapping/entities
-/ap1/mapping/lanes
-/ap1/planning/target_path
-/ap1/control/motor_power
-/ap1/control/turn_angle
-```
-
-This requires the software smoke-test PRs that add synthetic perception,
-synthetic odometry, synthetic actuation feedback, and full-system launch flags.
-
 ## RealSense IMU bag summary
 
 `realsense_imu_bag_summary.py` summarizes accel/gyro streams in a RealSense

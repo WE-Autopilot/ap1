@@ -1,5 +1,3 @@
-# External Dependencies (Managed by ap1.repos)
-src/external/
 
 # Mapping & Sensor Data (Section 5.3)
 *.bag          # Legacy ROS 1 bags or loose bag files

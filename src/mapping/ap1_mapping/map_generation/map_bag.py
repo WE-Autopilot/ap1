@@ -155,7 +155,7 @@ def run(cmd):
 def ros_checks():
     """Before anything slow: ROS sourced, packages built, no leftovers from an earlier run."""
     require_ros()
-    require_pkg('lio_sam', "lio_sam isn't built (see SETUP.md, LIO-SAM)")
+    require_pkg('lio_sam', "lio_sam isn't installed (it's prebuilt in the mapping and all-dev images)")
     require_pkg('ap1_mapping', "ap1_mapping isn't built: colcon build --packages-select ap1_mapping")
     stop_leftovers(f'{LIO_SAM_PROCS}|ros2 bag play', 'LIO-SAM / bag playback')
 

@@ -37,31 +37,14 @@ any folder once the workspace is sourced.
 
 ## Before the first run (once per machine)
 
-1. Build the workspace with LIO-SAM ([SETUP.md](../../SETUP.md)):
-   ```bash
-   ./ap1_setup.sh
-   ```
-   It imports LIO-SAM, patches it for Jazzy, installs dependencies and runs
-   `colcon build`. After that, rebuild from the repo root.
-   - **Build style:** the team builds **plain** (as `ap1_setup.sh` does) until the
-     Docker setup switches the dev container to `--symlink-install`. Keep using
-     whichever style your workspace was first built with (if you followed
-     `SETUP.md` step 4's `--symlink-install`, stay with it).
-   - **After editing the mapping code:** `colcon build --packages-select ap1_mapping`
-     (a plain build installs a copy, so edits only count after rebuilding).
-   - **Or build it with `--symlink-install`** so edits to existing files count
-     immediately (new files or commands still need a rebuild). Switching a package between plain and symlink fails
-     (`existing path cannot be removed`) until you `rm -rf build/ap1_mapping
-     install/ap1_mapping`.
-   - **Once, when this package changed from CMake to Python:** `rm -rf
-     build/ap1_mapping install/ap1_mapping` before building it.
-   - **In `rosbox-amd64`** (CARLA recording, shares this workspace): build **only**
-     `colcon build --packages-select ap1_mapping`. A full `colcon build` there
-     would replace the arm64 LIO-SAM in the shared `install/` with amd64 programs.
-2. Install the CARLA client and the recorder's packages:
-   ```bash
-   python3 -m pip install -r src/mapping/ap1_mapping/simulation/requirements.txt --break-system-packages
-   ```
+1. Open a dev container ([docker/README.md](../../docker/README.md)):
+   `all-dev-cpu` (or the IDE's devcontainer) for mapping bags, with LIO-SAM
+   prebuilt in `/opt/ap1`; `mapping-dev-amd64` for CARLA recording, which has
+   the CARLA client installed (x86_64 only, runs under Rosetta on a Mac). Bags and
+   maps go in the repo's `bags/` and `maps/`, mounted at `/ws/bags` and `/ws/maps`.
+2. Build from `/ws`: `colcon build`. The dev containers install with symlinks,
+   so edits to existing Python files count immediately; new files or commands
+   need a rebuild.
 3. For checking the map: `pip install evo --break-system-packages` (error vs
    ground truth), `sudo apt install pcl-tools` (`pcl_viewer`), and optionally
    [CloudCompare](https://www.cloudcompare.org/) on Windows.

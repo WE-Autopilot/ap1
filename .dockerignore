@@ -16,5 +16,3 @@ maps
 *.db3
 *.mcap
 
-# External repos imported by ap1_setup.sh
-src/external

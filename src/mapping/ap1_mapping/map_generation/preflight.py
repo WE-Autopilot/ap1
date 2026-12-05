@@ -3,7 +3,7 @@ preflight.py · Setup checks to run before anything slow.
 
   Use:        from ap1_mapping.map_generation.preflight import require_ros, require_pkg
               require_ros()
-              require_pkg('lio_sam', "lio_sam isn't built (see SETUP.md, LIO-SAM)")
+              require_pkg('lio_sam', "lio_sam isn't installed (it's prebuilt in the mapping and all-dev images)")
   Provides:   die, require_ros, require_pkg, require_python_module,
               warn_low_disk, stop_leftovers, wait_for_exit
   Used by:    map_bag.py, map_carla.py
