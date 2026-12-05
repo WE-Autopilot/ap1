@@ -12,7 +12,7 @@ map_carla.py · One command for a CARLA map: record → filter → map.
               then map_bag.py's setup_run() and map_run() (LIO-SAM + summary)
   Called by:  you
   Needs:      ROS 2 + the workspace sourced, the carla Python client
-              (x86 only: run it in mapping-dev-amd64)
+              (x86 only: run it in mapping-carla-dev)
   More:       src/mapping/README.md ("Run it", options, when it goes wrong)
 
 Re-map a bag it recorded later, without CARLA:

@@ -122,22 +122,22 @@ services:
       - mapping-log:/ws/log
     command: sleep infinity
 
-  # CARLA recording (record_bag, map_carla): the CARLA client only exists for
-  # x86_64, so this one runs as amd64 (under Rosetta on Apple Silicon), with its
-  # own build volumes. Set CARLA_HOST in your shell or .env.
-  mapping-dev-amd64:
+  # CARLA recording (record_bag, map_carla): mapping-dev plus the CARLA client,
+  # which only exists for x86_64, so this one runs as amd64 (under Rosetta on
+  # Apple Silicon), with its own build volumes. Set CARLA_HOST in your shell or .env.
+  mapping-carla-dev:
     extends:
       service: mapping-dev
-    profiles: !override [mapping-dev-amd64]
-    image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/mapping:amd64-dev
+    profiles: !override [mapping-carla-dev]
+    image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/mapping:carla-dev
     platform: linux/amd64
     environment:
       - CARLA_HOST
     # Same targets as mapping-dev's volumes, so these replace them
     volumes:
-      - mapping-build-amd64:/ws/build
-      - mapping-install-amd64:/ws/install
-      - mapping-log-amd64:/ws/log
+      - mapping-carla-build:/ws/build
+      - mapping-carla-install:/ws/install
+      - mapping-carla-log:/ws/log
 
   #################### ALL MODULES ####################
   # One container with every module's source. Extends perception's service for
@@ -219,9 +219,9 @@ volumes:
   mapping-build:
   mapping-install:
   mapping-log:
-  mapping-build-amd64:
-  mapping-install-amd64:
-  mapping-log-amd64:
+  mapping-carla-build:
+  mapping-carla-install:
+  mapping-carla-log:
   all-build-cpu:
   all-install-cpu:
   all-log-cpu:

@@ -26,7 +26,7 @@
   <exec_depend>ros2service</exec_depend>
   <exec_depend>ros2pkg</exec_depend>
   <exec_depend>rosbag2_storage_mcap</exec_depend>
-  <!-- The CARLA client (carla) has no rosdep key: the amd64 mapping image pip-installs it (docker/mapping.Dockerfile) -->
+  <!-- The CARLA client (carla) has no rosdep key: the CARLA mapping image (mapping-carla-dev) pip-installs it (docker/mapping.Dockerfile) -->
 
   <!-- Runtime: launch/lio_sam_carla.launch.py -->
   <exec_depend>launch</exec_depend>

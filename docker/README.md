@@ -308,7 +308,7 @@ Recordings come from the repo's `bags/` (`/ws/bags`) and maps are written to its
 |---|---|---|
 | `mapping` | `mapping:cpu` | one-off runs, e.g. mapping a bag; what CI tests |
 | `mapping-dev` | `mapping:cpu-dev` | working on `ap1_mapping` |
-| `mapping-dev-amd64` | `mapping:amd64-dev` | CARLA recording: the CARLA client only exists for x86_64 (runs under Rosetta on Apple Silicon) |
+| `mapping-carla-dev` | `mapping:carla-dev` | CARLA recording: the CARLA client only exists for x86_64 (runs under Rosetta on Apple Silicon) |
 
 Map a bag with the deploy image:
 
@@ -335,14 +335,14 @@ source install/setup.bash
 ros2 run ap1_mapping map_bag --bag carla/<name>_filtered
 ```
 
-To record from CARLA, use `mapping-dev-amd64` the same way, with `CARLA_HOST`
+To record from CARLA, use `mapping-carla-dev` the same way, with `CARLA_HOST`
 set in your shell or `.env`. It has its own build volumes, so the two dev
 containers never overwrite each other's builds:
 
 ```bash
-docker buildx bake -f docker/docker-bake.hcl --load mapping-dev-amd64
-docker compose up -d mapping-dev-amd64
-docker compose exec mapping-dev-amd64 bash
+docker buildx bake -f docker/docker-bake.hcl --load mapping-carla-dev
+docker compose up -d mapping-carla-dev
+docker compose exec mapping-carla-dev bash
 ```
 
 Then `ros2 run ap1_mapping map_carla --map Town01 --short` (after the same

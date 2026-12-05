@@ -21,7 +21,6 @@ COPY src/mapping mapping
 FROM base AS dependencies
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG LIO_SAM_REF=a940dcea86563331292c3d813c170a7d3196c650
-ARG TARGETARCH
 ADD https://github.com/WE-Autopilot/LIO-SAM.git#${LIO_SAM_REF} /tmp/lio_ws/src/LIO-SAM
 # LIO-SAM's own dependencies (GTSAM, PCL, OpenCV...), then LIO-SAM into /opt/ap1.
 # Its files take 1-2 GB per compiler process: one package, two jobs, so the
@@ -40,9 +39,12 @@ RUN apt-get update && \
         -DBUILD_TESTING=OFF \
         -DPython3_EXECUTABLE=/usr/bin/python3 && \
     rm -rf /tmp/lio_ws /var/lib/apt/lists/*
-# The CARLA client (record_bag, map_carla) only has x86_64 wheels, so only the
-# amd64 image gets it. --no-deps keeps pip from replacing apt's numpy.
-RUN if [ "${TARGETARCH}" = "amd64" ]; then \
+# The CARLA client (record_bag, map_carla), only in the CARLA image (bake target
+# mapping-carla-dev sets AP1_CARLA=1 and builds for linux/amd64, since the client
+# only has x86_64 wheels). An explicit switch, so mapping:cpu-dev has the same
+# contents on every build machine. --no-deps keeps pip from replacing apt's numpy.
+ARG AP1_CARLA=0
+RUN if [ "${AP1_CARLA}" = "1" ]; then \
       pip install --no-cache-dir --no-deps carla==0.9.16; \
     fi
 # Where map_bag and record_bag look for bags and write maps; compose mounts the

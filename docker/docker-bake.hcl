@@ -328,9 +328,9 @@ target "mapping-dev" {
   tags = ["${AP1_REGISTRY}/mapping:cpu-dev"]
 }
 
-// amd64 dev image for CARLA recording: the CARLA client only has x86_64 wheels
-// (mapping.Dockerfile installs it when TARGETARCH is amd64). On Apple Silicon it
-// runs under Rosetta. Every stage it's built from is pinned to linux/amd64,
+// CARLA dev image, for recording (record_bag, map_carla): mapping-dev plus the
+// CARLA client (AP1_CARLA=1). The client only has x86_64 wheels, so it's built
+// for linux/amd64 and runs under Rosetta on Apple Silicon. Every stage it's built from is pinned to linux/amd64,
 // starting with its own base (base-cpu is a matrix target, so it can't be inherited).
 target "base-cpu-amd64" {
   context    = "."
@@ -345,26 +345,27 @@ target "base-cpu-amd64" {
   tags = ["${AP1_REGISTRY}/base:${ROS_DISTRO}-cpu-amd64"]
 }
 
-target "mapping-source-amd64" {
+target "mapping-carla-source" {
   inherits  = ["mapping-source"]
   platforms = ["linux/amd64"]
   contexts  = { base = "target:base-cpu-amd64" }
 }
 
-target "mapping-deps-amd64" {
+target "mapping-carla-deps" {
   inherits  = ["mapping-deps"]
   platforms = ["linux/amd64"]
   contexts  = { base = "target:base-cpu-amd64" }
+  args      = { AP1_CARLA = "1" }
 }
 
-target "mapping-dev-amd64" {
+target "mapping-carla-dev" {
   inherits  = ["mapping-dev"]
   platforms = ["linux/amd64"]
   contexts = {
-    "module-source" = "target:mapping-source-amd64"
-    "module-deps"   = "target:mapping-deps-amd64"
+    "module-source" = "target:mapping-carla-source"
+    "module-deps"   = "target:mapping-carla-deps"
   }
-  tags = ["${AP1_REGISTRY}/mapping:amd64-dev"]
+  tags = ["${AP1_REGISTRY}/mapping:carla-dev"]
 }
 
 ######################### all modules #########################

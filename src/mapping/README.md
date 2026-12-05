@@ -39,7 +39,7 @@ any folder once the workspace is sourced.
 
 1. Open a dev container ([docker/README.md](../../docker/README.md)):
    `all-dev-cpu` (or the IDE's devcontainer) for mapping bags, with LIO-SAM
-   prebuilt in `/opt/ap1`; `mapping-dev-amd64` for CARLA recording, which has
+   prebuilt in `/opt/ap1`; `mapping-carla-dev` for CARLA recording, which has
    the CARLA client installed (x86_64 only, runs under Rosetta on a Mac). Bags and
    maps go in the repo's `bags/` and `maps/`, mounted at `/ws/bags` and `/ws/maps`.
 2. Build from `/ws`: `colcon build`. The dev containers install with symlinks,
