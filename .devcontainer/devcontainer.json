@@ -6,6 +6,9 @@
   "initializeCommand": "docker buildx bake -f docker/docker-bake.hcl --load all-dev-cpu",
   "dockerComposeFile": ["../modules/docker-compose.yaml", "../modules/docker-compose.dev.yaml"],
   "service": "all-dev-full-cpu",
+  // Start only this service. The spec's default is every service in the compose
+  // files, which pulls the deploy images (registry access denied) and stops the create.
+  "runServices": ["all-dev-full-cpu"],
   "workspaceFolder": "/ws",
   "remoteUser": "ubuntu",
   // Once, when the container is created: build the workspace. Lifecycle commands
