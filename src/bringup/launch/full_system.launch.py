@@ -4,8 +4,7 @@
 
 Runs control, planning, perception (YOLO) and localization's object relay, with
 each package's installed config (with symlink installs, your edits in src/).
-Build first (colcon build in /ws). In a dev container, perception's models are
-at /opt/ap1/models (mounted from src/perception/models).
+Build first (colcon build in /ws).
 
 The car doesn't use this: it runs one container per node (the all-deploy
 profile in modules/docker-compose.yaml).
@@ -14,13 +13,13 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
 def config(package, name):
+    # <install>/<package>/share/<package>/config/<name>, found through ROS's package index
     return os.path.join(get_package_share_directory(package), 'config', name)
 
 
@@ -41,11 +40,9 @@ def generate_launch_description():
         parameters=[config('ap1_planning', 'planner.yaml')],
     )
 
-    yolo = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(os.path.join(
-            get_package_share_directory('ap1_perception'), 'launch', 'yolo.launch.py')),
-        launch_arguments={'model_path': LaunchConfiguration('yolo_model')}.items(),
-    )
+    # perception's own launch file: its config, and the model installed with the package
+    yolo = IncludeLaunchDescription(PythonLaunchDescriptionSource(os.path.join(
+        get_package_share_directory('ap1_perception'), 'launch', 'yolo.launch.py')))
 
     object_relay = Node(
         package='ap1_localization',
@@ -54,9 +51,6 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
-        DeclareLaunchArgument(
-            'yolo_model', default_value='/opt/ap1/models/yolo26n.onnx',
-            description='YOLO .onnx model for perception'),
         control,
         planner,
         yolo,
