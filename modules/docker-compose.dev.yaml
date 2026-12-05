@@ -2,6 +2,10 @@
 # mounts the module's source. Each service's command defines its startup behavior.
 # Dev images have no prebuilt workspace: everything in /ws/src is built in the
 # container with colcon, including ap1_msgs.
+# colcon.meta (per-package cmake-args: Release, BUILD_TESTING) is mounted at /ws,
+# where colcon builds and looks for it; the rest of the repo root isn't mounted.
+# docker/config/colcon-defaults.yaml gives every `colcon build` --symlink-install
+# and compile_commands.json export.
 #
 # extends merges profiles with the extended service's, so every service here
 # replaces them with !override. Otherwise `--profile perception-cpu` would
@@ -19,10 +23,9 @@ services:
     restart: "no"
     volumes:
       - ../src/msgs:/ws/src/msgs
+      - ../colcon.meta:/ws/colcon.meta:ro
+      - ../docker/config/colcon-defaults.yaml:/home/ubuntu/.colcon/defaults.yaml:ro
       - ../src/perception:/ws/src/perception
-      # Hide the native-setup pyproject.toml: its [project] table breaks
-      # colcon builds (see docker/perception.Dockerfile)
-      - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
       # Named volumes keep incremental colcon builds across container restarts
       - perception-build-cpu:/ws/build
       - perception-install-cpu:/ws/install
@@ -38,8 +41,9 @@ services:
     restart: "no"
     volumes:
       - ../src/msgs:/ws/src/msgs
+      - ../colcon.meta:/ws/colcon.meta:ro
+      - ../docker/config/colcon-defaults.yaml:/home/ubuntu/.colcon/defaults.yaml:ro
       - ../src/perception:/ws/src/perception
-      - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
       - perception-build-gpu:/ws/build
       - perception-install-gpu:/ws/install
       - perception-log-gpu:/ws/log
@@ -55,6 +59,8 @@ services:
     restart: "no"
     volumes:
       - ../src/msgs:/ws/src/msgs
+      - ../colcon.meta:/ws/colcon.meta:ro
+      - ../docker/config/colcon-defaults.yaml:/home/ubuntu/.colcon/defaults.yaml:ro
       - ../src/control:/ws/src/control
       - control-build:/ws/build
       - control-install:/ws/install
@@ -71,11 +77,67 @@ services:
     restart: "no"
     volumes:
       - ../src/msgs:/ws/src/msgs
+      - ../colcon.meta:/ws/colcon.meta:ro
+      - ../docker/config/colcon-defaults.yaml:/home/ubuntu/.colcon/defaults.yaml:ro
       - ../src/planning:/ws/src/planning
       - planning-build:/ws/build
       - planning-install:/ws/install
       - planning-log:/ws/log
     command: sleep infinity
+
+  #################### LOCALIZATION ####################
+  localization-dev:
+    extends:
+      file: docker-compose.yaml
+      service: localization
+    profiles: !override [localization-dev]
+    image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/localization:cpu-dev
+    restart: "no"
+    volumes:
+      - ../src/msgs:/ws/src/msgs
+      - ../colcon.meta:/ws/colcon.meta:ro
+      - ../docker/config/colcon-defaults.yaml:/home/ubuntu/.colcon/defaults.yaml:ro
+      - ../src/localization:/ws/src/localization
+      - localization-build:/ws/build
+      - localization-install:/ws/install
+      - localization-log:/ws/log
+    command: sleep infinity
+
+  #################### MAPPING ####################
+  # LIO-SAM is already built into the image (/opt/ap1); only msgs and mapping are
+  # built here. bags/ and maps/ are mounted by the extended service.
+  mapping-dev:
+    extends:
+      file: docker-compose.yaml
+      service: mapping
+    profiles: !override [mapping-dev]
+    image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/mapping:cpu-dev
+    volumes:
+      - ../src/msgs:/ws/src/msgs
+      - ../colcon.meta:/ws/colcon.meta:ro
+      - ../docker/config/colcon-defaults.yaml:/home/ubuntu/.colcon/defaults.yaml:ro
+      - ../src/mapping:/ws/src/mapping
+      - mapping-build:/ws/build
+      - mapping-install:/ws/install
+      - mapping-log:/ws/log
+    command: sleep infinity
+
+  # CARLA recording (record_bag, map_carla): mapping-dev plus the CARLA client,
+  # which only exists for x86_64, so this one runs as amd64 (under Rosetta on
+  # Apple Silicon), with its own build volumes. Set CARLA_HOST in your shell or .env.
+  mapping-carla-dev:
+    extends:
+      service: mapping-dev
+    profiles: !override [mapping-carla-dev]
+    image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/mapping:carla-dev
+    platform: linux/amd64
+    environment:
+      - CARLA_HOST
+    # Same targets as mapping-dev's volumes, so these replace them
+    volumes:
+      - mapping-carla-build:/ws/build
+      - mapping-carla-install:/ws/install
+      - mapping-carla-log:/ws/log
 
   #################### ALL MODULES ####################
   # One container with every module's source. Extends perception's service for
@@ -89,14 +151,29 @@ services:
     restart: "no"
     volumes:
       - ../src/msgs:/ws/src/msgs
+      - ../colcon.meta:/ws/colcon.meta:ro
+      - ../docker/config/colcon-defaults.yaml:/home/ubuntu/.colcon/defaults.yaml:ro
       - ../src/perception:/ws/src/perception
       - ../src/control:/ws/src/control
       - ../src/planning:/ws/src/planning
-      - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
+      - ../src/localization:/ws/src/localization
+      - ../src/mapping:/ws/src/mapping
+      - ../src/bringup:/ws/src/bringup
+      - ../maps:/ws/maps
       - all-build-cpu:/ws/build
       - all-install-cpu:/ws/install
       - all-log-cpu:/ws/log
     command: sleep infinity
+
+  # all-dev-cpu with the whole repo at /ws: .git, docker/, scripts/, tools/ as
+  # well (the IDE's default, .devcontainer/devcontainer.json). Same packages, so
+  # same build volumes: run one of the two at a time.
+  all-dev-full-cpu:
+    extends:
+      service: all-dev-cpu
+    profiles: !override [all-dev-full-cpu]
+    volumes:
+      - ..:/ws
 
   all-dev-gpu:
     extends:
@@ -107,10 +184,15 @@ services:
     restart: "no"
     volumes:
       - ../src/msgs:/ws/src/msgs
+      - ../colcon.meta:/ws/colcon.meta:ro
+      - ../docker/config/colcon-defaults.yaml:/home/ubuntu/.colcon/defaults.yaml:ro
       - ../src/perception:/ws/src/perception
       - ../src/control:/ws/src/control
       - ../src/planning:/ws/src/planning
-      - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
+      - ../src/localization:/ws/src/localization
+      - ../src/mapping:/ws/src/mapping
+      - ../src/bringup:/ws/src/bringup
+      - ../maps:/ws/maps
       - all-build-gpu:/ws/build
       - all-install-gpu:/ws/install
       - all-log-gpu:/ws/log
@@ -131,6 +213,15 @@ volumes:
   planning-build:
   planning-install:
   planning-log:
+  localization-build:
+  localization-install:
+  localization-log:
+  mapping-build:
+  mapping-install:
+  mapping-log:
+  mapping-carla-build:
+  mapping-carla-install:
+  mapping-carla-log:
   all-build-cpu:
   all-install-cpu:
   all-log-cpu:

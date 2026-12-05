@@ -11,9 +11,8 @@
 # Models and bags are mounted at runtime, never baked into images
 **/*.onnx
 bags
+maps
 *.bag
 *.db3
 *.mcap
 
-# External repos imported by ap1_setup.sh
-src/external

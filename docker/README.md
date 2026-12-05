@@ -2,7 +2,7 @@
 
 Containerized build and dev environment for AP1 modules, modelled on
 [WATonomous' wato_monorepo](https://github.com/WATonomous/wato_monorepo).
-Modules with Docker services are defined in `modules/`. Use `ap1_setup.sh` for native setup.
+Modules with Docker services are defined in `modules/`.
 
 Perception images come in two variants built from the same files:
 
@@ -13,7 +13,7 @@ Perception images come in two variants built from the same files:
 
 Both variants run the same perception code with different dependencies. The
 YOLO node's `device` parameter selects the hardware. See
-[Control and planning](#control-and-planning) for the CPU-only services.
+[Control and planning](#control-and-planning), [Localization](#localization) and [Mapping](#mapping) for the CPU-only services.
 
 ## Setup
 
@@ -257,13 +257,107 @@ ros2 run ap1_planning planner_node --ros-args --params-file /ws/src/planning/con
 Press Ctrl+C to stop the foreground node. From the host, use
 `docker compose stop control-dev planning-dev` to stop the dev containers.
 
+### Localization
+
+CPU deploy and dev images, like control and planning. Its dependencies (PCL,
+`pcl_ros`, Autoware's NDT scan matcher and map loaders) are apt packages that
+rosdep installs from `src/localization/package.xml`.
+
+The `localization` service runs `object_relay_node` (perception objects to
+P&C), localization's only working node so far: `localization_node` is a stub
+until the localization launch file lands, which then becomes the service's
+command.
+
+```bash
+docker buildx bake -f docker/docker-bake.hcl --load localization-dev
+docker compose up -d localization-dev
+docker compose exec localization-dev bash
+```
+
+Build and run inside as for control (`colcon build` from `/ws`). Localization
+is in both all-modules images.
+
+### Foxglove
+
+Every image includes `foxglove_bridge` (installed in `base.Dockerfile`), which
+the Foxglove app connects to for viewing ROS topics and publishing commands. It
+replaces the console. With host networking, one bridge sees every container's
+topics, and only one can run per machine (they'd share port 8765).
+
+- **Dev:** run it in any dev container, after building `ap1_msgs` there so it
+  can serve AP1's message types:
+  `ros2 launch foxglove_bridge foxglove_bridge_launch.xml`
+- **Car:** the `all-deploy` profile includes `all-foxglove`, which runs the
+  bridge from the `all` image.
+
+In the app: Open connection → Foxglove WebSocket → `ws://127.0.0.1:8765` (or the
+car's address). On macOS, turn on Docker Desktop's host networking first
+(Settings → Resources → Network; needs a signed-in Docker account), or the app
+can't reach the port.
+
+### Mapping
+
+Mapping runs offline (never on the car), so it isn't in the all-modules images
+and its deploy service starts nothing by itself. LIO-SAM is built into every
+mapping image (`/opt/ap1`, from WE-Autopilot's fork, see
+`docker/mapping.Dockerfile`), so there's nothing to clone, patch or build for it.
+Recordings come from the repo's `bags/` (`/ws/bags`) and maps are written to its
+`maps/` (`/ws/maps`).
+
+| Service | Image | For |
+|---|---|---|
+| `mapping` | `mapping:cpu` | one-off runs, e.g. mapping a bag; what CI tests |
+| `mapping-dev` | `mapping:cpu-dev` | working on `ap1_mapping` |
+| `mapping-carla-dev` | `mapping:carla-dev` | CARLA recording: the CARLA client only exists for x86_64 (runs under Rosetta on Apple Silicon) |
+
+Map a bag with the deploy image:
+
+```bash
+docker buildx bake -f docker/docker-bake.hcl --load mapping
+docker compose run --rm mapping ros2 run ap1_mapping map_bag --bag kart/<name>
+```
+
+Dev container for mapping only (`all-dev-cpu` has mapping too, see [All modules](#all-modules)):
+
+```bash
+docker buildx bake -f docker/docker-bake.hcl --load mapping-dev
+docker compose up -d mapping-dev
+docker compose exec mapping-dev bash
+```
+
+In that shell, build `ap1_msgs` and `ap1_mapping` (LIO-SAM is already in the
+image), then use the tools:
+
+```bash
+cd /ws
+colcon build --symlink-install
+source install/setup.bash
+ros2 run ap1_mapping map_bag --bag carla/<name>_filtered
+```
+
+To record from CARLA, use `mapping-carla-dev` the same way, with `CARLA_HOST`
+set in your shell or `.env`. It has its own build volumes, so the two dev
+containers never overwrite each other's builds:
+
+```bash
+docker buildx bake -f docker/docker-bake.hcl --load mapping-carla-dev
+docker compose up -d mapping-carla-dev
+docker compose exec mapping-carla-dev bash
+```
+
+Then `ros2 run ap1_mapping map_carla --map Town01 --short` (after the same
+`colcon build`) records into `bags/carla/` and maps the result.
+
 ### All modules
 
 The `all` images bundle the containerized modules from the same commit with one
 shared build of `ap1_msgs`.
 
 For development, `all-dev-cpu` and `all-dev-gpu` are single containers with the
-module sources and shared messages mounted at `/ws/src`.
+module sources and shared messages mounted at `/ws/src`. They also include
+mapping (with LIO-SAM prebuilt) and mount `maps/`; `all-deploy` doesn't, since
+mapping never runs on the car. The repo's `.devcontainer/devcontainer.json`
+opens `all-dev-cpu`, building its image first.
 Build and run everything from one shell:
 
 ```bash
@@ -345,6 +439,7 @@ Never pip-install `numpy`: ROS's `cv_bridge` is built against Ubuntu's numpy
 .env.example                  template for local Compose settings (Setup step 4)
 .dockerignore                 keeps bags and build output out of images
 bags/                         recordings, mounted at /ws/bags (contents gitignored)
+maps/                         mapping output, mounted at /ws/maps (contents gitignored)
 modules/                      how modules run and which hardware variants they support
   docker-compose.yaml         deploy services: mounts, networking, launch commands
   docker-compose.dev.yaml     dev services: extend deploy and mount source
@@ -354,7 +449,7 @@ docker/                       how images are built
   <module>.Dockerfile         module sources and extra dependencies
   all.Dockerfile              merges every module's sources for the all-modules images
   docker-bake.hcl             build graph: variants x targets (used locally and by CI)
-  config/                     entrypoint, shell env, pip version pins, pyproject mask
+  config/                     entrypoint, shell env, pip version pins, colcon defaults
 ```
 
 ## How the build works
@@ -386,7 +481,7 @@ stage, after the install.
 Dev build output lives in named volumes, one set per variant
 (`ap1_perception-build-cpu`, `...-gpu`, and the same for `install` and `log`),
 so CPU and GPU dev containers never reuse a build compiled against the other
-image. Control and planning each have one set (e.g. `ap1_planning-build`), and the all-modules
+image. Control, planning and localization each have one set (e.g. `ap1_planning-build`), and the all-modules
 dev containers one per variant (`ap1_all-build-cpu`, ...).
 `docker compose --profile '*' down` keeps them; delete them with
 `docker volume rm` to start clean.
@@ -430,6 +525,8 @@ module, `docker/`, or `src/msgs/`:
   that `control_node` starts with its installed config and stays up.
 - `.github/workflows/planning-images.yml` builds the planning image and checks
   that `planner_node` starts with its installed parameter file and stays up.
+- `.github/workflows/localization-images.yml` builds the localization image and
+  checks that `object_relay_node` starts and stays up.
 
 On `main` they push module images to `ghcr.io/we-autopilot/ap1/<module>`
 with a per-commit tag alongside the regular tag. They also run on pushes to `development`, without pushing
@@ -447,6 +544,6 @@ holds. The all-modules images aren't built in CI.
 - **UFLD node.** It needs torch, which isn't in the image. Only the YOLO node
   is supported.
 - **Live RealSense camera.** The container has no USB device access yet. Replay
-  bags instead (see `SETUP.md` section 7; run it inside the dev container).
+  bags instead (`ros2 bag play` inside the dev container).
 - **Jetson / arm64 images.** These would be a new entry in `VARIANTS` in
   `docker-bake.hcl` once the Orin's JetPack version is settled.

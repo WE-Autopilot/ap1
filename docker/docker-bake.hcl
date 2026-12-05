@@ -59,7 +59,7 @@ group "default" {
 
 // Every per-module deploy image in one command, to check each module builds on its own
 group "modules" {
-  targets = ["perception-cpu", "control", "planning"]
+  targets = ["perception-cpu", "control", "planning", "localization", "mapping"]
 }
 
 ############################ base ############################
@@ -231,12 +231,151 @@ target "planning-dev" {
   tags = ["${AP1_REGISTRY}/planning:cpu-dev"]
 }
 
+######################### localization #########################
+// CPU only.
+
+target "localization-source" {
+  context    = "."
+  dockerfile = "docker/localization.Dockerfile"
+  target     = "source"
+  contexts   = { base = "target:base-cpu" }
+  cache-from = cache_from(["localization", "all-gpu"])
+}
+
+target "localization-deps" {
+  context    = "."
+  dockerfile = "docker/localization.Dockerfile"
+  target     = "dependencies"
+  contexts   = { base = "target:base-cpu" }
+  cache-from = cache_from(["localization"])
+}
+
+// Deploy image: what runs on the car / in integration tests
+target "localization" {
+  context    = "."
+  dockerfile = "docker/base.Dockerfile"
+  target     = "deploy"
+  contexts = {
+    "module-source" = "target:localization-source"
+    "module-deps"   = "target:localization-deps"
+  }
+  tags = compact([
+    "${AP1_REGISTRY}/localization:cpu",
+    notequal(GIT_SHA, "") ? "${AP1_REGISTRY}/localization:cpu-${GIT_SHA}" : "",
+  ])
+  cache-from = cache_from(["localization"])
+  cache-to   = cache_to("localization")
+}
+
+// Dev image: dependencies + dev tools; source is mounted and built at runtime
+target "localization-dev" {
+  context    = "."
+  dockerfile = "docker/base.Dockerfile"
+  target     = "develop"
+  contexts = {
+    "module-source" = "target:localization-source"
+    "module-deps"   = "target:localization-deps"
+  }
+  tags = ["${AP1_REGISTRY}/localization:cpu-dev"]
+}
+
+########################## mapping ##########################
+// CPU only, not in the all-modules images: mapping runs offline, never on the car.
+// LIO-SAM is built into mapping-deps (docker/mapping.Dockerfile).
+
+target "mapping-source" {
+  context    = "."
+  dockerfile = "docker/mapping.Dockerfile"
+  target     = "source"
+  contexts   = { base = "target:base-cpu" }
+  cache-from = cache_from(["mapping"])
+}
+
+target "mapping-deps" {
+  context    = "."
+  dockerfile = "docker/mapping.Dockerfile"
+  target     = "dependencies"
+  contexts   = { base = "target:base-cpu" }
+  cache-from = cache_from(["mapping"])
+}
+
+// Deploy image: one-off mapping runs (docker compose run --rm mapping ...) and CI
+target "mapping" {
+  context    = "."
+  dockerfile = "docker/base.Dockerfile"
+  target     = "deploy"
+  contexts = {
+    "module-source" = "target:mapping-source"
+    "module-deps"   = "target:mapping-deps"
+  }
+  tags = compact([
+    "${AP1_REGISTRY}/mapping:cpu",
+    notequal(GIT_SHA, "") ? "${AP1_REGISTRY}/mapping:cpu-${GIT_SHA}" : "",
+  ])
+  cache-from = cache_from(["mapping"])
+  cache-to   = cache_to("mapping")
+}
+
+// Dev image: dependencies (LIO-SAM included) + dev tools; source is mounted and built at runtime
+target "mapping-dev" {
+  context    = "."
+  dockerfile = "docker/base.Dockerfile"
+  target     = "develop"
+  contexts = {
+    "module-source" = "target:mapping-source"
+    "module-deps"   = "target:mapping-deps"
+  }
+  tags = ["${AP1_REGISTRY}/mapping:cpu-dev"]
+}
+
+// CARLA dev image, for recording (record_bag, map_carla): mapping-dev plus the
+// CARLA client (AP1_CARLA=1). The client only has x86_64 wheels, so it's built
+// for linux/amd64 and runs under Rosetta on Apple Silicon. Every stage it's built from is pinned to linux/amd64,
+// starting with its own base (base-cpu is a matrix target, so it can't be inherited).
+target "base-cpu-amd64" {
+  context    = "."
+  dockerfile = "docker/base.Dockerfile"
+  target     = "base"
+  platforms  = ["linux/amd64"]
+  args = {
+    GENERIC_IMAGE = "ubuntu:24.04"
+    AP1_GPU       = "0"
+    ROS_DISTRO    = ROS_DISTRO
+  }
+  tags = ["${AP1_REGISTRY}/base:${ROS_DISTRO}-cpu-amd64"]
+}
+
+target "mapping-carla-source" {
+  inherits  = ["mapping-source"]
+  platforms = ["linux/amd64"]
+  contexts  = { base = "target:base-cpu-amd64" }
+}
+
+target "mapping-carla-deps" {
+  inherits  = ["mapping-deps"]
+  platforms = ["linux/amd64"]
+  contexts  = { base = "target:base-cpu-amd64" }
+  args      = { AP1_CARLA = "1" }
+}
+
+target "mapping-carla-dev" {
+  inherits  = ["mapping-dev"]
+  platforms = ["linux/amd64"]
+  contexts = {
+    "module-source" = "target:mapping-carla-source"
+    "module-deps"   = "target:mapping-carla-deps"
+  }
+  tags = ["${AP1_REGISTRY}/mapping:carla-dev"]
+}
+
 ######################### all modules #########################
 // Every module in one image. all.Dockerfile merges the module source stages.
 // The module dependencies stages are stacked instead: each one is built with
 // the previous module's stage as its `base`.
 // Adding a module: a COPY line in all.Dockerfile, its source in all-source's
-// contexts, and one more step in the all-deps stack.
+// contexts, and one more step in the all-deps stack (only if its dependencies
+// stage installs something: localization's is empty, so it isn't stacked).
+// Mapping is in all-dev only (all-dev-source, all-dev-deps): it never runs on the car.
 // Both are matrixed so rosdep_scan resolves package.xml conditions with the
 // variant's AP1_GPU (onnxruntime vs onnxruntime-gpu).
 
@@ -250,8 +389,9 @@ target "all-source" {
     base                = "target:base-${v.name}"
     "perception-source" = "target:perception-source-${v.name}"
     // CPU-only source targets can be reused across hardware variants.
-    "control-source"  = "target:control-source"
-    "planning-source" = "target:planning-source"
+    "control-source"      = "target:control-source"
+    "planning-source"     = "target:planning-source"
+    "localization-source" = "target:localization-source"
   }
   cache-from = cache_from(["all-${v.name}"])
 }
@@ -293,7 +433,35 @@ target "all-deploy" {
   cache-to   = cache_to("all-gpu")
 }
 
-// Dev image: every module's dependencies + dev tools; source is mounted and built at runtime
+// all-dev = all-source + mapping, and all-deps + mapping's dependencies (LIO-SAM)
+target "all-dev-source" {
+  name       = "all-dev-source-${v.name}"
+  matrix     = { v = VARIANTS }
+  context    = "."
+  dockerfile = "docker/all.Dockerfile"
+  target     = "dev-source"
+  contexts = {
+    base                = "target:base-${v.name}"
+    "perception-source" = "target:perception-source-${v.name}"
+    "control-source"      = "target:control-source"
+    "planning-source"     = "target:planning-source"
+    "localization-source" = "target:localization-source"
+    "mapping-source"      = "target:mapping-source"
+  }
+  cache-from = cache_from(["all-${v.name}"])
+}
+
+target "all-dev-deps" {
+  name       = "all-dev-deps-${v.name}"
+  matrix     = { v = VARIANTS }
+  context    = "."
+  dockerfile = "docker/mapping.Dockerfile"
+  target     = "dependencies"
+  contexts   = { base = "target:all-deps-${v.name}" }
+  cache-from = cache_from(["all-${v.name}"])
+}
+
+// Dev image: every module's dependencies (mapping's included) + dev tools; source is mounted and built at runtime
 target "all-dev" {
   name       = "all-dev-${v.name}"
   matrix     = { v = VARIANTS }
@@ -301,8 +469,8 @@ target "all-dev" {
   dockerfile = "docker/base.Dockerfile"
   target     = "develop"
   contexts = {
-    "module-source" = "target:all-source-${v.name}"
-    "module-deps"   = "target:all-deps-${v.name}"
+    "module-source" = "target:all-dev-source-${v.name}"
+    "module-deps"   = "target:all-dev-deps-${v.name}"
   }
   tags = ["${AP1_REGISTRY}/all:${v.name}-dev"]
 }
