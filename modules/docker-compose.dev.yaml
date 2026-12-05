@@ -162,6 +162,7 @@ services:
       - ../src/planning:/ws/src/planning
       - ../src/localization:/ws/src/localization
       - ../src/mapping:/ws/src/mapping
+      - ../src/bringup:/ws/src/bringup
       - ../maps:/ws/maps
       - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
       - all-build-cpu:/ws/build
@@ -185,6 +186,7 @@ services:
       - ../src/planning:/ws/src/planning
       - ../src/localization:/ws/src/localization
       - ../src/mapping:/ws/src/mapping
+      - ../src/bringup:/ws/src/bringup
       - ../maps:/ws/maps
       - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
       - all-build-gpu:/ws/build

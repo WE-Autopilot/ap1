@@ -14,7 +14,7 @@ modules/           Docker Compose files: how module containers run
 scripts/           Smoke tests and utilities (see scripts/README.md)
 tools/             Offline tools (osm_parser/)
 src/
-  bringup/         ap1_bringup: launch files for the full system
+  bringup/         ap1_bringup: launch files to run the whole stack in a dev container
   msgs/            ap1_msgs: messages between subsystems
   perception/      ap1_perception
   mapping/         ap1_mapping       (Mapping & Localization; also CARLA recording and map
