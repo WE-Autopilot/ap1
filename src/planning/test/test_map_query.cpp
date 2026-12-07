@@ -3,6 +3,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <set>
 #include <string>
 #include <unordered_set>
@@ -53,6 +54,49 @@ TEST_F(MapQueryTest, RejectsOutOfRangeOrHeadingMismatch)
 
     // Inside lanelet 1000, but heading perpendicular (North) beyond yaw threshold
     EXPECT_FALSE(query_->findNearestLanelet(10.0, -1.75, M_PI / 2.0, 5.0, 0.2).has_value());
+}
+
+TEST_F(MapQueryTest, FindsNearestLaneletByPositionWithoutHeading)
+{
+    // Point inside Eastbound lanelet 1000
+    const auto east_match = query_->findNearestLaneletByPosition(10.0, -1.75, 5.0);
+    ASSERT_TRUE(east_match.has_value());
+    EXPECT_EQ(east_match->lanelet_id, 1000);
+    EXPECT_NEAR(east_match->distance_m, 0.0, 1e-6);
+    EXPECT_DOUBLE_EQ(east_match->yaw_diff_rad, 0.0);
+
+    // Point inside Westbound lanelet 1001
+    const auto west_match = query_->findNearestLaneletByPosition(10.0, 1.75, 5.0);
+    ASSERT_TRUE(west_match.has_value());
+    EXPECT_EQ(west_match->lanelet_id, 1001);
+    EXPECT_NEAR(west_match->distance_m, 0.0, 1e-6);
+    EXPECT_DOUBLE_EQ(west_match->yaw_diff_rad, 0.0);
+
+    // Out-of-range point is rejected
+    EXPECT_FALSE(query_->findNearestLaneletByPosition(-50.0, -50.0, 5.0).has_value());
+
+    // Non-finite input is rejected
+    EXPECT_FALSE(
+        query_->findNearestLaneletByPosition(std::numeric_limits<double>::quiet_NaN(), 0.0, 5.0)
+            .has_value());
+}
+
+TEST_F(MapQueryTest, FindsPassengerStopByName)
+{
+    const auto stop_a = query_->findPassengerStopByName("stop_a");
+    ASSERT_TRUE(stop_a.has_value());
+    EXPECT_EQ(stop_a->name, "stop_a");
+    EXPECT_NEAR(stop_a->x, 5.0, 1e-3);
+    EXPECT_NEAR(stop_a->y, -1.75, 1e-3);
+
+    const auto stop_b = query_->findPassengerStopByName("stop_b");
+    ASSERT_TRUE(stop_b.has_value());
+    EXPECT_EQ(stop_b->name, "stop_b");
+    EXPECT_NEAR(stop_b->x, 40.0, 1e-3);
+    EXPECT_NEAR(stop_b->y, -1.75, 1e-3);
+
+    EXPECT_FALSE(query_->findPassengerStopByName("nonexistent_stop").has_value());
+    EXPECT_FALSE(query_->findPassengerStopByName("").has_value());
 }
 
 TEST_F(MapQueryTest, FiltersBy64MeterBoundingBox)

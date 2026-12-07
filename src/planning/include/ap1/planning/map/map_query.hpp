@@ -83,6 +83,11 @@ public:
         double max_dist_m = 5.0,
         double max_yaw_diff_rad = M_PI / 3.0) const;
 
+    std::optional<NearestLaneletMatch> findNearestLaneletByPosition(
+        double x,
+        double y,
+        double max_dist_m = 5.0) const;
+
     std::vector<lanelet::ConstLanelet> queryBoundingBox(
         double min_x,
         double min_y,
@@ -102,6 +107,8 @@ public:
     std::vector<lanelet::ConstLanelet> getIntersections(const BoundingBox2D& bbox) const;
 
     std::vector<PassengerStop> getPassengerStops() const;
+
+    std::optional<PassengerStop> findPassengerStopByName(const std::string& name) const;
 
     const SemanticTagConfig& tagConfig() const
     {

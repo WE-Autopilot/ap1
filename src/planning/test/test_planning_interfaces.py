@@ -20,7 +20,14 @@ second_point = TrajectoryPoint(
     "message",
     [
         VehicleCommand(header=map_header, command=VehicleCommand.DRIVE_TO_GOAL, goal=Point(x=1.0, y=-2.0)),
-        GlobalRoute(header=map_header, centerline=[Point(), Point(x=4.0)]),
+        GlobalRoute(
+            header=map_header,
+            lanelet_ids=[1000, 1002],
+            centerline=[Point(), Point(x=4.0)],
+            speed_limits=[3.0, 2.5],
+            high_level_command=GlobalRoute.STRAIGHT,
+            distance_to_goal=4.0,
+        ),
         CandidatePath(
             header=ego_header,
             spatial_path=[Point(x=float(index)) for index in range(20)],

@@ -40,11 +40,21 @@ TEST(PlanningInterfaces, VehicleCommand)
 TEST(PlanningInterfaces, GlobalRoute)
 {
     ap1_msgs::msg::GlobalRoute route;
+    EXPECT_EQ(route.UNKNOWN, 0);
+    EXPECT_EQ(route.STRAIGHT, 1);
+    EXPECT_EQ(route.LEFT, 2);
+    EXPECT_EQ(route.RIGHT, 3);
+    EXPECT_EQ(route.LANE_CHANGE_LEFT, 4);
+    EXPECT_EQ(route.LANE_CHANGE_RIGHT, 5);
     route.header.frame_id = "map";
+    route.lanelet_ids = {1000, 1002};
     geometry_msgs::msg::Point start;
     geometry_msgs::msg::Point end;
     end.x = 4.0;
     route.centerline = {start, end};
+    route.speed_limits = {3.0F, 2.5F};
+    route.high_level_command = route.STRAIGHT;
+    route.distance_to_goal = 4.0F;
     expect_wire_round_trip(route);
 }
 

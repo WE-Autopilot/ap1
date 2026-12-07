@@ -43,6 +43,40 @@ target_link_libraries(ap1_planning_map PUBLIC
   yaml-cpp::yaml-cpp
 )
 
+add_library(ap1_planning_routing
+  src/routing/router_config.cpp
+  src/routing/localization_guard.cpp
+  src/routing/lanelet_router.cpp
+  src/routing/route_tracker.cpp
+  src/routing/mission_state_machine.cpp
+)
+target_include_directories(ap1_planning_routing PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
+)
+target_compile_features(ap1_planning_routing PUBLIC cxx_std_17)
+target_link_libraries(ap1_planning_routing PUBLIC
+  ap1_planning_map
+)
+
+add_executable(global_router_node
+  src/routing/global_router_node.cpp
+  src/routing/global_router_main.cpp
+)
+target_include_directories(global_router_node PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
+)
+target_compile_features(global_router_node PUBLIC cxx_std_17)
+ament_target_dependencies(global_router_node
+  rclcpp
+  geometry_msgs
+  ap1_msgs
+)
+target_link_libraries(global_router_node
+  ap1_planning_routing
+)
+
 add_executable(planner_node
   src/behaviours.cpp
   src/event_generator.cpp
@@ -73,6 +107,7 @@ target_link_libraries(planner_node
 
 install(TARGETS
   ap1_planning_map
+  ap1_planning_routing
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION bin
@@ -84,6 +119,7 @@ install(DIRECTORY include/
 
 install(TARGETS
   planner_node
+  global_router_node
   DESTINATION lib/${PROJECT_NAME}
 )
 
@@ -130,6 +166,38 @@ if(BUILD_TESTING)
   ament_add_gtest(test_map_query test/test_map_query.cpp)
   target_link_libraries(test_map_query ap1_planning_map)
   target_compile_definitions(test_map_query PRIVATE
+    TEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures"
+  )
+
+  ament_add_gtest(test_localization_guard test/test_localization_guard.cpp)
+  target_link_libraries(test_localization_guard ap1_planning_routing)
+
+  ament_add_gtest(test_lanelet_router test/test_lanelet_router.cpp)
+  target_link_libraries(test_lanelet_router ap1_planning_routing)
+  target_compile_definitions(test_lanelet_router PRIVATE
+    TEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures"
+  )
+
+  ament_add_gtest(test_route_tracker test/test_route_tracker.cpp)
+  target_link_libraries(test_route_tracker ap1_planning_routing)
+
+  ament_add_gtest(test_mission_state_machine test/test_mission_state_machine.cpp)
+  target_link_libraries(test_mission_state_machine ap1_planning_routing)
+  target_compile_definitions(test_mission_state_machine PRIVATE
+    TEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures"
+  )
+
+  ament_add_gtest(test_global_router_node
+    test/test_global_router_node.cpp
+    src/routing/global_router_node.cpp
+  )
+  ament_target_dependencies(test_global_router_node
+    rclcpp
+    geometry_msgs
+    ap1_msgs
+  )
+  target_link_libraries(test_global_router_node ap1_planning_routing)
+  target_compile_definitions(test_global_router_node PRIVATE
     TEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures"
   )
 

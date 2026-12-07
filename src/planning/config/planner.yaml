@@ -16,3 +16,30 @@ ap1_planning:
       - "Stopping HasStopped Stopped"
       - "Stopped StopTimeElapsed DrivingThrough"
       - "DrivingThrough DriveThruDistanceCovered Driving"
+
+global_router_node:
+  ros__parameters:
+    map_bundle_dir: ""
+    timer_rate_hz: 10.0
+    topics:
+      localization_pose: /ap1/localization/pose
+      vehicle_command:   /ap1/planning/vehicle_command
+      speed:             /ap1/actuation/speed
+      global_route:      /ap1/planning/route
+    pose_timeout_s: 0.5
+    speed_timeout_s: 0.5
+    max_future_skew_s: 0.1
+    max_position_variance_m2: 0.25
+    max_yaw_variance_rad2: 0.15
+    centerline_sample_spacing_m: 1.0
+    default_speed_limit_mps: 3.0
+    max_speed_limit_mps: 3.0
+    goal_tolerance_m: 1.5
+    stop_speed_threshold_mps: 0.05
+    off_route_lateral_threshold_m: 2.5
+    off_route_heading_threshold_rad: 1.05
+    off_route_confirm_count: 3
+    replan_cooldown_s: 1.0
+    ego_match_max_dist_m: 5.0
+    ego_match_max_yaw_rad: 1.0471975512
+    goal_match_max_dist_m: 5.0
