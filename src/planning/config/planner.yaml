@@ -43,3 +43,20 @@ global_router_node:
     ego_match_max_dist_m: 5.0
     ego_match_max_yaw_rad: 1.0471975512
     goal_match_max_dist_m: 5.0
+
+plant2_node:
+  ros__parameters:
+    map_bundle_dir: ""
+    timer_rate_hz: 10.0
+    topics:
+      global_route:         /ap1/planning/route
+      localization_pose:    /ap1/localization/pose
+      localization_objects: /ap1/localization/objects
+      debug_bev:            /ap1/planning/debug_bev
+    pose_timeout_s: 0.5
+    objects_timeout_s: 0.5
+    max_future_skew_s: 0.1
+    require_objects: true
+    max_position_variance_m2: 0.25
+    max_yaw_variance_rad2: 0.15
+    publish_debug_bev: true

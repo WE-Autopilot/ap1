@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+"""Executable entry point for the PlanT 2.0 input adapter ROS 2 node."""
+
+from ap1_planning.plant2.node import main
+
+if __name__ == "__main__":
+    main()

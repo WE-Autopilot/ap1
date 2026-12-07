@@ -123,6 +123,11 @@ install(TARGETS
   DESTINATION lib/${PROJECT_NAME}
 )
 
+install(PROGRAMS
+  scripts/plant2_node
+  DESTINATION lib/${PROJECT_NAME}
+)
+
 # copy the config dir over as well
 install(DIRECTORY config
   DESTINATION share/${PROJECT_NAME}
@@ -207,6 +212,11 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_plant2_probe test/test_plant2_probe.py)
   ament_add_pytest_test(test_map_bundle test/test_map_bundle.py)
   ament_add_pytest_test(test_lanelet2_map_view test/test_lanelet2_map_view.py)
+  ament_add_pytest_test(test_plant2_frames test/test_plant2_frames.py)
+  ament_add_pytest_test(test_plant2_encoders test/test_plant2_encoders.py)
+  ament_add_pytest_test(test_plant2_bev_rasterizer test/test_plant2_bev_rasterizer.py)
+  ament_add_pytest_test(test_plant2_adapter test/test_plant2_adapter.py)
+  ament_add_pytest_test(test_plant2_node test/test_plant2_node.py)
 endif()
 
 ament_package()
