@@ -52,6 +52,7 @@ plant2_node:
       global_route:         /ap1/planning/route
       localization_pose:    /ap1/localization/pose
       localization_objects: /ap1/localization/objects
+      candidate_path:       /ap1/planning/candidate_path
       debug_bev:            /ap1/planning/debug_bev
     pose_timeout_s: 0.5
     objects_timeout_s: 0.5
@@ -60,3 +61,17 @@ plant2_node:
     max_position_variance_m2: 0.25
     max_yaw_variance_rad2: 0.15
     publish_debug_bev: true
+    # Proposer backend: "onnx" (requires model_path) or "mock" (CPU/CI without weights).
+    proposer_mode: "onnx"
+    model_path: "/opt/ap1/models/plant2.onnx"
+    model_sha256: ""
+    # Execution provider: "auto" (prefers CUDA, logs warning on CPU fallback),
+    # "cuda" (on-vehicle strict GPU enforcement; fails fast without CUDA), or "cpu".
+    execution_provider: "auto"
+    warmup_runs: 2
+    onnx_intra_op_threads: 0
+    onnx_inter_op_threads: 0
+    mock_speed_mps: 2.0
+    adapter_latency_budget_ms: 15.0
+    inference_latency_budget_ms: 35.0
+    total_latency_budget_ms: 50.0

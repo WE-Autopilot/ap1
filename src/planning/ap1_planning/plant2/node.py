@@ -1,9 +1,10 @@
-"""Thin ROS 2 adapter node (``plant2_node``) for PlanT 2.0 input preprocessing.
+"""Thin ROS 2 node (``plant2_node``) for PlanT 2.0 preprocessing and inference.
 
 Subscribes to ``/ap1/planning/route``, ``/ap1/localization/pose``,
 ``/ap1/localization/objects``, and ``/tf``, enforces fail-closed freshness and
-covariance guards, runs ``PlanT2InputAdapter``, and publishes an on-demand
-``/ap1/planning/debug_bev`` ``sensor_msgs/Image`` when subscribed.
+covariance guards, runs ``PlanT2InputAdapter`` and a ``PathProposer``, publishes
+``/ap1/planning/candidate_path`` (``ap1_msgs/CandidatePath``), and publishes an
+on-demand ``/ap1/planning/debug_bev`` ``sensor_msgs/Image`` when subscribed.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ import math
 import time
 from typing import Any, Optional
 
-from ap1_msgs.msg import GlobalRoute
+from ap1_msgs.msg import CandidatePath, GlobalRoute
 from geometry_msgs.msg import PoseWithCovarianceStamped
 import rclpy
 from rclpy.duration import Duration
@@ -26,12 +27,16 @@ from ap1_planning.map import Lanelet2MapView
 from ap1_planning.plant2.adapter import PlanT2InputAdapter
 from ap1_planning.plant2.contracts import (
     AdapterConfig,
+    CandidatePathProposal,
     PlanT2ModelInputs,
     PlanT2Spec,
+    ProposerConfig,
     SceneSnapshot,
 )
+from ap1_planning.plant2.proposer import PathProposer, create_path_proposer
 from ap1_planning.plant2.ros_conversions import (
     bev_to_image_msg,
+    candidate_proposal_to_msg,
     detections_to_tracked_objects,
     global_route_to_arrays,
     is_nonzero_stamp,
@@ -40,12 +45,17 @@ from ap1_planning.plant2.ros_conversions import (
     transform_stamped_to_se2,
 )
 
-_STAGE_LATENCY_BUDGET_MS = 15.0
 _LOG_THROTTLE_S = 2.0
 
 
+def _validate_positive_budget(name: str, value: float) -> float:
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError(f"{name} must be finite and > 0.0, got {value}.")
+    return value
+
+
 class Plant2Node(Node):
-    """ROS 2 input adapter node for PlanT 2.0."""
+    """ROS 2 preprocessing and inference node for PlanT 2.0."""
 
     def __init__(
         self,
@@ -53,7 +63,7 @@ class Plant2Node(Node):
         node_name: str = "plant2_node",
         spec: PlanT2Spec = PlanT2Spec(),
         config: AdapterConfig = AdapterConfig(),
-        path_proposer: Optional[Any] = None,
+        path_proposer: Optional[PathProposer] = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(node_name, **kwargs)
@@ -64,6 +74,7 @@ class Plant2Node(Node):
         self.declare_parameter("topics.global_route", "/ap1/planning/route")
         self.declare_parameter("topics.localization_pose", "/ap1/localization/pose")
         self.declare_parameter("topics.localization_objects", "/ap1/localization/objects")
+        self.declare_parameter("topics.candidate_path", "/ap1/planning/candidate_path")
         self.declare_parameter("topics.debug_bev", "/ap1/planning/debug_bev")
         self.declare_parameter("pose_timeout_s", 0.5)
         self.declare_parameter("objects_timeout_s", 0.5)
@@ -72,6 +83,19 @@ class Plant2Node(Node):
         self.declare_parameter("max_position_variance_m2", 0.25)
         self.declare_parameter("max_yaw_variance_rad2", 0.15)
         self.declare_parameter("publish_debug_bev", True)
+
+        # Phase 4 proposer & latency budget parameters.
+        self.declare_parameter("proposer_mode", "mock")
+        self.declare_parameter("model_path", "/opt/ap1/models/plant2.onnx")
+        self.declare_parameter("model_sha256", "")
+        self.declare_parameter("execution_provider", "auto")
+        self.declare_parameter("warmup_runs", 2)
+        self.declare_parameter("onnx_intra_op_threads", 0)
+        self.declare_parameter("onnx_inter_op_threads", 0)
+        self.declare_parameter("mock_speed_mps", 2.0)
+        self.declare_parameter("adapter_latency_budget_ms", 15.0)
+        self.declare_parameter("inference_latency_budget_ms", 35.0)
+        self.declare_parameter("total_latency_budget_ms", 50.0)
 
         map_bundle_dir = str(self.get_parameter("map_bundle_dir").value).strip()
         if not map_bundle_dir:
@@ -86,8 +110,47 @@ class Plant2Node(Node):
             )
             raise
 
+        self._adapter_latency_budget_ms = _validate_positive_budget(
+            "adapter_latency_budget_ms",
+            float(self.get_parameter("adapter_latency_budget_ms").value),
+        )
+        self._inference_latency_budget_ms = _validate_positive_budget(
+            "inference_latency_budget_ms",
+            float(self.get_parameter("inference_latency_budget_ms").value),
+        )
+        self._total_latency_budget_ms = _validate_positive_budget(
+            "total_latency_budget_ms",
+            float(self.get_parameter("total_latency_budget_ms").value),
+        )
+
         self._adapter = PlanT2InputAdapter(self._map_view, spec=spec, config=config)
-        self._path_proposer = path_proposer
+
+        if path_proposer is not None:
+            self._path_proposer: PathProposer = path_proposer
+        else:
+            try:
+                proposer_config = ProposerConfig(
+                    mode=str(self.get_parameter("proposer_mode").value),
+                    model_path=str(self.get_parameter("model_path").value),
+                    model_sha256=str(self.get_parameter("model_sha256").value),
+                    execution_provider=str(self.get_parameter("execution_provider").value),
+                    warmup_runs=int(self.get_parameter("warmup_runs").value),
+                    intra_op_num_threads=int(
+                        self.get_parameter("onnx_intra_op_threads").value
+                    ),
+                    inter_op_num_threads=int(
+                        self.get_parameter("onnx_inter_op_threads").value
+                    ),
+                    mock_speed_mps=float(self.get_parameter("mock_speed_mps").value),
+                )
+                self._path_proposer = create_path_proposer(proposer_config, spec=spec)
+            except Exception as exc:
+                self.get_logger().fatal(f"Failed to initialize PathProposer: {exc}")
+                raise
+
+        self.get_logger().info(
+            f"Plant2Node initialized with proposer backend '{self._path_proposer.backend_name}'."
+        )
 
         self._pose_timeout_s = float(self.get_parameter("pose_timeout_s").value)
         self._objects_timeout_s = float(self.get_parameter("objects_timeout_s").value)
@@ -108,6 +171,9 @@ class Plant2Node(Node):
         self._latest_route: Optional[GlobalRoute] = None
         self._latest_objects: Optional[Detection3DArray] = None
         self.last_inputs: Optional[PlanT2ModelInputs] = None
+        self.last_proposal: Optional[CandidatePathProposal] = None
+        self.inference_success_count: int = 0
+        self.inference_fault_count: int = 0
 
         # Non-blocking TF2 buffer & listener.
         self.tf_buffer = tf2_ros.Buffer()
@@ -126,6 +192,12 @@ class Plant2Node(Node):
             history=HistoryPolicy.KEEP_LAST,
             depth=10,
         )
+        candidate_qos = QoSProfile(
+            reliability=ReliabilityPolicy.RELIABLE,
+            durability=DurabilityPolicy.VOLATILE,
+            history=HistoryPolicy.KEEP_LAST,
+            depth=1,
+        )
         debug_qos = QoSProfile(
             reliability=ReliabilityPolicy.BEST_EFFORT,
             durability=DurabilityPolicy.VOLATILE,
@@ -136,6 +208,7 @@ class Plant2Node(Node):
         route_topic = str(self.get_parameter("topics.global_route").value)
         pose_topic = str(self.get_parameter("topics.localization_pose").value)
         objects_topic = str(self.get_parameter("topics.localization_objects").value)
+        candidate_topic = str(self.get_parameter("topics.candidate_path").value)
         debug_bev_topic = str(self.get_parameter("topics.debug_bev").value)
 
         self._route_sub = self.create_subscription(
@@ -146,6 +219,9 @@ class Plant2Node(Node):
         )
         self._objects_sub = self.create_subscription(
             Detection3DArray, objects_topic, self._on_objects, sensor_qos
+        )
+        self._candidate_pub = self.create_publisher(
+            CandidatePath, candidate_topic, candidate_qos
         )
         self._debug_bev_pub = self.create_publisher(Image, debug_bev_topic, debug_qos)
         self._timer = self.create_timer(1.0 / timer_rate_hz, self._on_timer)
@@ -297,22 +373,54 @@ class Plant2Node(Node):
             )
             return None
 
-        elapsed_ms = (time.perf_counter() - t0) * 1000.0
-        if elapsed_ms > _STAGE_LATENCY_BUDGET_MS:
-            self.get_logger().warn(
-                f"PlanT 2.0 preprocessing latency {elapsed_ms:.2f} ms exceeded "
-                f"{_STAGE_LATENCY_BUDGET_MS:.1f} ms budget.",
-                throttle_duration_sec=_LOG_THROTTLE_S,
-            )
-
-        # 7. Store inputs (Phase 4 seam) and publish debug BEV only if subscribed.
+        adapter_ms = (time.perf_counter() - t0) * 1000.0
         self.last_inputs = inputs
-        if self._path_proposer is not None:
-            self._path_proposer.propose(inputs)
 
+        # 7. Publish debug BEV only if subscribed (kept outside critical-path latency sum
+        #    and still published even if inference faults).
         if self._publish_debug_bev and self._debug_bev_pub.get_subscription_count() > 0:
             self._debug_bev_pub.publish(bev_to_image_msg(inputs.bev, ref_stamp))
 
+        # 8. Run inference with fail-closed publication semantics.
+        try:
+            proposal = self._path_proposer.propose(inputs)
+        except Exception as exc:
+            self.inference_fault_count += 1
+            self.last_proposal = None
+            self.get_logger().error(
+                f"Skipping /ap1/planning/candidate_path publication: inference fault ({exc}).",
+                throttle_duration_sec=_LOG_THROTTLE_S,
+            )
+            return inputs
+
+        self.inference_success_count += 1
+        self.last_proposal = proposal
+
+        inference_ms = proposal.inference_latency_ms
+        total_ms = adapter_ms + inference_ms
+        if adapter_ms > self._adapter_latency_budget_ms:
+            self.get_logger().warn(
+                f"PlanT 2.0 preprocessing latency {adapter_ms:.2f} ms exceeded "
+                f"{self._adapter_latency_budget_ms:.1f} ms budget.",
+                throttle_duration_sec=_LOG_THROTTLE_S,
+            )
+        if inference_ms > self._inference_latency_budget_ms:
+            self.get_logger().warn(
+                f"PlanT 2.0 inference latency {inference_ms:.2f} ms exceeded "
+                f"{self._inference_latency_budget_ms:.1f} ms budget.",
+                throttle_duration_sec=_LOG_THROTTLE_S,
+            )
+        if total_ms > self._total_latency_budget_ms:
+            self.get_logger().warn(
+                f"PlanT 2.0 combined latency {total_ms:.2f} ms "
+                f"(adapter={adapter_ms:.2f} ms, inference={inference_ms:.2f} ms) "
+                f"exceeded {self._total_latency_budget_ms:.1f} ms budget.",
+                throttle_duration_sec=_LOG_THROTTLE_S,
+            )
+
+        self._candidate_pub.publish(
+            candidate_proposal_to_msg(proposal, ref_stamp, frame_id="base_link")
+        )
         return inputs
 
 

@@ -108,6 +108,80 @@ class PlanT2Spec:
     # Verified in PlanT_agent.py:433-434 (CARLA half-extents multiplied by 2).
     extents_are_full_size: bool = True
 
+    # Phase 4 output and ONNX signature contracts (matches plant2_probe.json["onnx_probe"]).
+    output_path_num_points: int = 20
+    output_waypoints_num_points: int = 8
+    waypoint_dt_s: float = 0.25
+    onnx_input_names: Tuple[str, ...] = (
+        "x_objs",
+        "idxs",
+        "route_original",
+        "speed_limit",
+        "BEV",
+    )
+    onnx_output_names: Tuple[str, ...] = ("path_points", "waypoints")
+
+
+class ProposerInferenceError(RuntimeError):
+    """Raised when a PathProposer fails at runtime (input, inference, or output fault)."""
+
+
+_VALID_PROPOSER_MODES = frozenset({"mock", "onnx"})
+_VALID_EXECUTION_PROVIDERS = frozenset({"auto", "cuda", "cpu"})
+
+
+@dataclass(frozen=True)
+class ProposerConfig:
+    """Configuration for constructing a ``PathProposer`` implementation."""
+
+    mode: str = "mock"
+    model_path: str = "/opt/ap1/models/plant2.onnx"
+    model_sha256: str = ""
+    execution_provider: str = "auto"
+    warmup_runs: int = 2
+    intra_op_num_threads: int = 0
+    inter_op_num_threads: int = 0
+    mock_speed_mps: float = 2.0
+
+    def __post_init__(self) -> None:
+        if self.mode not in _VALID_PROPOSER_MODES:
+            raise ValueError(
+                f"Invalid proposer mode '{self.mode}'. "
+                f"Expected one of {sorted(_VALID_PROPOSER_MODES)}."
+            )
+        if self.execution_provider not in _VALID_EXECUTION_PROVIDERS:
+            raise ValueError(
+                f"Invalid execution_provider '{self.execution_provider}'. "
+                f"Expected one of {sorted(_VALID_EXECUTION_PROVIDERS)}."
+            )
+        if isinstance(self.warmup_runs, bool) or not isinstance(self.warmup_runs, int) or self.warmup_runs < 0:
+            raise ValueError(f"warmup_runs must be an integer >= 0, got {self.warmup_runs!r}.")
+        if (
+            isinstance(self.intra_op_num_threads, bool)
+            or not isinstance(self.intra_op_num_threads, int)
+            or self.intra_op_num_threads < 0
+        ):
+            raise ValueError(
+                f"intra_op_num_threads must be an integer >= 0, got {self.intra_op_num_threads!r}."
+            )
+        if (
+            isinstance(self.inter_op_num_threads, bool)
+            or not isinstance(self.inter_op_num_threads, int)
+            or self.inter_op_num_threads < 0
+        ):
+            raise ValueError(
+                f"inter_op_num_threads must be an integer >= 0, got {self.inter_op_num_threads!r}."
+            )
+        if not (
+            isinstance(self.mock_speed_mps, (int, float))
+            and not isinstance(self.mock_speed_mps, bool)
+            and math.isfinite(self.mock_speed_mps)
+            and 0.0 <= float(self.mock_speed_mps) <= 3.0
+        ):
+            raise ValueError(
+                f"mock_speed_mps must be finite and in [0.0, 3.0], got {self.mock_speed_mps!r}."
+            )
+
 
 @dataclass(frozen=True)
 class AdapterConfig:
@@ -201,3 +275,14 @@ class PlanT2ModelInputs:
             "route_original": self.route_original,
             "speed_limit": self.speed_limit,
         }
+
+
+@dataclass(frozen=True)
+class CandidatePathProposal:
+    """Validated PlanT 2.0 candidate path output in ROS ``base_link`` frame."""
+
+    ref_stamp_ns: int
+    spatial_path_base: np.ndarray        # float64[20, 2], ROS base_link (m)
+    temporal_waypoints_base: np.ndarray  # float64[8, 2], ROS base_link (m)
+    inference_latency_ms: float
+    backend: str

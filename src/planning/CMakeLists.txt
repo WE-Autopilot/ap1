@@ -216,6 +216,7 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_plant2_encoders test/test_plant2_encoders.py)
   ament_add_pytest_test(test_plant2_bev_rasterizer test/test_plant2_bev_rasterizer.py)
   ament_add_pytest_test(test_plant2_adapter test/test_plant2_adapter.py)
+  ament_add_pytest_test(test_plant2_proposer test/test_plant2_proposer.py)
   ament_add_pytest_test(test_plant2_node test/test_plant2_node.py)
 endif()
 

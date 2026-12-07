@@ -9,15 +9,20 @@ from __future__ import annotations
 import math
 from typing import List, Tuple
 
-from ap1_msgs.msg import GlobalRoute
+from ap1_msgs.msg import CandidatePath, GlobalRoute
 from builtin_interfaces.msg import Time
-from geometry_msgs.msg import Quaternion, TransformStamped
+from geometry_msgs.msg import Point, Quaternion, TransformStamped
 import numpy as np
 from sensor_msgs.msg import Image
 from vision_msgs.msg import Detection3DArray
 
 from ap1_planning.plant2.bev_rasterizer import bev_to_rgb_uint8
-from ap1_planning.plant2.contracts import SE2Transform, TrackedObject2D
+from ap1_planning.plant2.contracts import (
+    CandidatePathProposal,
+    SE2Transform,
+    TrackedObject2D,
+)
+from ap1_planning.plant2.proposer import validate_candidate_proposal
 
 _MIN_QUATERNION_NORM = 1e-6
 
@@ -167,4 +172,31 @@ def bev_to_image_msg(
     msg.is_bigendian = 0
     msg.step = int(width * channels)
     msg.data = rgb.tobytes()
+    return msg
+
+
+def _clean_float(value: float) -> float:
+    f = float(value)
+    return 0.0 if f == 0.0 else f
+
+
+def candidate_proposal_to_msg(
+    proposal: CandidatePathProposal,
+    stamp: Time,
+    frame_id: str = "base_link",
+) -> CandidatePath:
+    """Convert a validated ``CandidatePathProposal`` into ``ap1_msgs/CandidatePath``."""
+    validate_candidate_proposal(proposal)
+
+    msg = CandidatePath()
+    msg.header.stamp = stamp
+    msg.header.frame_id = frame_id
+    msg.spatial_path = [
+        Point(x=_clean_float(x), y=_clean_float(y), z=0.0)
+        for x, y in proposal.spatial_path_base
+    ]
+    msg.temporal_waypoints = [
+        Point(x=_clean_float(x), y=_clean_float(y), z=0.0)
+        for x, y in proposal.temporal_waypoints_base
+    ]
     return msg
