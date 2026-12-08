@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>ap1_live_simulation</name>
+  <version>0.1.0</version>
+  <description>Standalone live CARLA simulation container and sensor publishers for AP1.</description>
+  <maintainer email="tcrawley@uwo.ca">tygo</maintainer>
+  <license>MIT</license>
+
+  <depend>rclpy</depend>
+  <depend>rcl_interfaces</depend>
+  <depend>builtin_interfaces</depend>
+  <depend>geometry_msgs</depend>
+  <depend>rosgraph_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>tf2_msgs</depend>
+  <depend>tf2_ros</depend>
+  <depend>python3-numpy</depend>
+  <depend>python3-yaml</depend>
+
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
+
+  <!-- carla==0.9.16 is intentionally omitted here: it has x86_64 wheels only and
+       no rosdep key. docker/live_simulation.Dockerfile installs it in the
+       dedicated live-simulation image, keeping CARLA out of deploy and dev images. -->
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

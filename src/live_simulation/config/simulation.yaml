@@ -1,0 +1,32 @@
+# Startup parameters for carla_perception_node, loaded by live_simulation.launch.py.
+#
+# Override any value on the launch command line without rebuilding, e.g.:
+#   ros2 launch ap1_live_simulation live_simulation.launch.py host:=127.0.0.1 spawn_ego:=true autopilot:=true
+#   ros2 launch ap1_live_simulation live_simulation.launch.py enable_lidar:=false
+/**:
+  ros__parameters:
+    # CARLA server connection (host empty -> falls back to $CARLA_HOST, else localhost)
+    host: ''
+    port: 2000
+    timeout_s: 30.0
+    role_name: hero
+
+    # Ego vehicle handling: attach to existing hero by default; spawn if missing when true
+    spawn_ego: false
+    vehicle_blueprint: vehicle.tesla.model3
+    spawn_point_index: 0
+    autopilot: false
+    traffic_manager_port: 8000
+
+    # Sensor toggles
+    enable_camera: true
+    enable_lidar: true
+    publish_clock: true
+
+    # Config file paths (empty -> defaults installed in ap1_live_simulation/config/)
+    mounts_config: ''
+    camera_config: ''
+    lidar_config: ''
+
+    # ROS publish timer rate (Hz); drains latest CARLA camera frame and completed LiDAR sweeps
+    publish_rate_hz: 60.0

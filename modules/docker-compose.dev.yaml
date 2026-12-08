@@ -61,6 +61,21 @@ services:
       - control-log:/ws/log
     command: sleep infinity
 
+  #################### LIVE SIMULATION ####################
+  live-simulation-dev:
+    extends:
+      file: docker-compose.yaml
+      service: live-simulation
+    profiles: !override [live-simulation-dev]
+    image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/live-simulation:carla-dev
+    restart: "no"
+    volumes:
+      - ../src/live_simulation:/ws/src/live_simulation
+      - live-simulation-build:/ws/build
+      - live-simulation-install:/ws/install
+      - live-simulation-log:/ws/log
+    command: sleep infinity
+
   #################### ALL MODULES ####################
   # One container with every module's source. Extends perception's service for
   # the ROS settings and the model and bags mounts.
@@ -110,6 +125,9 @@ volumes:
   control-build:
   control-install:
   control-log:
+  live-simulation-build:
+  live-simulation-install:
+  live-simulation-log:
   all-build-cpu:
   all-install-cpu:
   all-log-cpu:
