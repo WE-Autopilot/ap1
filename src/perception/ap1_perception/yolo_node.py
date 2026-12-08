@@ -1,15 +1,29 @@
+"""Object detection ROS 2 node (model = YOLO26).
+
+Detects objects on each camera frame as it arrives, at most rate_hz frames per second
+of camera time (frames stamped sooner are skipped), and publishes:
+- PUBLISH_TOPIC: vision_msgs/Detection2DArray, pixel boxes in the original image's
+  coordinates with the camera image's header (stamp = capture time, frame_id = camera
+  optical frame). An empty array means the frame was processed with no detections.
+
+Every STATS_PERIOD seconds it logs, at DEBUG level (run with
+`--ros-args --log-level debug` to see it), where the time goes and where frames go missing.
+"""
+import time
 from pathlib import Path
 
 import rclpy
 from ament_index_python.packages import get_package_share_directory
+from ap1_msgs.msg import ObjectClass
+from cv_bridge import CvBridge
 from rcl_interfaces.msg import ParameterDescriptor, SetParametersResult
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
+from rclpy.qos import QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import Image
-from cv_bridge import CvBridge
 from vision_msgs.msg import Detection2D, Detection2DArray, ObjectHypothesisWithPose
-from ap1_msgs.msg import ObjectClass
 
+from .frame_pacing import STATS_PERIOD, FramePacer
 from .yolo import YOLO
 
 
@@ -37,35 +51,47 @@ def default_yolo_model() -> str:
 
 
 class YoloNode(Node):
-    def __init__(self):
-        super().__init__('ap1_perception_yolo')
+    def __init__(self, **kwargs):
+        super().__init__('ap1_perception_yolo', **kwargs)
 
         self._bridge = CvBridge()
 
         # Startup-only parameters: changing these needs a node restart (not a rebuild).
         # model_path defaults to the model installed with the package, so
-        # full_system.launch.py can start this node without parameters.
+        # full_system.launch.py can start this node without overriding it.
         model_path = self._declare('model_path', default_yolo_model(),
                                    'YOLO .onnx model; defaults to the one installed with the package', True)
         device = self._declare('device', 'auto', "'auto', 'cuda' or 'cpu'", True)
-        sync_queue_size = self._declare('sync_queue_size', 5, 'Image/point cloud sync queue length', True)
-        sync_slop = self._declare('sync_slop', 0.05, 'Max image/point cloud stamp gap (s)', True)
+        image_topic = self._declare('image_topic', COLOR_TOPIC, 'Camera image to run object detection on', True)
+        rate_hz = self._declare('rate_hz', 10.0, 'Max detection rate; frames arriving sooner are skipped', True)
+        threads = self._declare('threads', 4, 'CPU threads onnxruntime uses for inference', True)
+        self._pacer = FramePacer(rate_hz)
 
         # Tuning parameter: can also be changed live with `ros2 param set`.
         self._declare('conf_threshold', 0.25, 'Min detection confidence, 0-1')
 
         # Detected classes are fixed by MODEL_CLASSES, not a parameter
-        self._model = YOLO(model_path=model_path, classes=list(MODEL_CLASSES), device=device)
+        self._model = YOLO(model_path=model_path, classes=list(MODEL_CLASSES), device=device, threads=threads)
         self._apply_tuning()
         self.add_on_set_parameters_callback(self._validate_parameters)
         self.add_post_set_parameters_callback(lambda _params: self._apply_tuning())
         self.get_logger().info(
             f"YOLO loaded from {model_path}, running on {self._model.provider} "
-            f"(conf={self._model.conf}, classes={list(MODEL_CLASSES.values())})."
+            f"(conf={self._model.conf}, classes={list(MODEL_CLASSES.values())}), "
+            f"listening on {image_topic}."
         )
 
         self._pub = self.create_publisher(Detection2DArray, PUBLISH_TOPIC, 10)
-        self.create_subscription(Image, COLOR_TOPIC, self._image_callback, 10)
+
+        # Depth 1: while a frame is being processed, keep only the newest waiting frame,
+        # never a backlog of stale ones. Reliable, not best effort: an image is hundreds of
+        # packets, and best effort drops the whole image when any one of them is lost
+        # (on the KITTI bag in Docker that lost over half the frames). A best-effort
+        # publisher still works with this: delivery then falls back to best effort.
+        image_qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE)
+        self.create_subscription(Image, image_topic, self._image_callback, image_qos)
+
+        self.create_timer(STATS_PERIOD, self._log_stats)
 
     def _declare(self, name, default, description, read_only=False):
         """Declare a parameter and return its value."""
@@ -84,18 +110,33 @@ class YoloNode(Node):
         self._model.conf = self.get_parameter('conf_threshold').value
 
     def _image_callback(self, color_msg: Image) -> None:
+        stamp = color_msg.header.stamp.sec + color_msg.header.stamp.nanosec * 1e-9
+        self._pacer.on_frame(stamp, lambda: self._process(color_msg))
+
+    def _process(self, color_msg: Image) -> dict[str, float]:
         # Always publish, with the source image's header (stamp and camera
         # frame): an empty array means nothing was detected in this frame.
-        out = Detection2DArray()
-        out.header = color_msg.header
-
+        t0 = time.perf_counter()
         # YOLO expects bgr encoding not rgb
         color = self._bridge.imgmsg_to_cv2(color_msg, desired_encoding='bgr8')
+        t1 = time.perf_counter()
         boxes, scores, classes = self._model.forward(color)
+        t2 = time.perf_counter()
+
+        out = Detection2DArray()
+        out.header = color_msg.header
         for box, score, cls in zip(boxes, scores, classes):
             out.detections.append(self._detection(box, score, cls, out.header))
-
         self._pub.publish(out)
+        t3 = time.perf_counter()
+
+        return {'convert': t1 - t0, 'model': t2 - t1, 'publish': t3 - t2}
+
+    def _log_stats(self) -> None:
+        """Log the last period's frame counts, step times and busy share, then reset them."""
+        line = self._pacer.format_and_reset(('convert', 'model', 'publish'))
+        if line is not None:
+            self.get_logger().debug(line)
 
     def _detection(self, box, score, cls, header) -> Detection2D:
         """One Detection2D from an xyxy pixel box."""
