@@ -4,8 +4,8 @@ Each YAML entry is named after a sensor frame, such as lidar_link or imu_link.
 The xyz values give its position in metres relative to base_link.
 The rpy values give its roll, pitch, and yaw in degrees.
 
-The default file is the kart mounts YAML installed by ap1_mapping.
-Use mounts_file:=/path/to/mounts.yaml to select another file.
+Pass mounts_file:=/path/to/mounts.yaml when launching.
+For bag replay, use the recorded /tf_static transforms.
 """
 
 import math
@@ -13,9 +13,8 @@ import math
 import yaml
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
-from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
-from launch_ros.substitutions import FindPackageShare
 
 BASE_FRAME = 'base_link'
 
@@ -90,13 +89,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument(
             'mounts_file',
-            default_value=PathJoinSubstitution([
-                FindPackageShare('ap1_mapping'),
-                'config',
-                'mounts_kart.yaml',
-            ]),
             description='Sensor mounts YAML to publish on /tf_static.',
         ),
-        # Resolve mounts_file after ROS has applied any command-line override.
         OpaqueFunction(function=mount_publishers),
     ])
