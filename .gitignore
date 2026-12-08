@@ -19,6 +19,7 @@ log/
 __pycache__/
 *.pyc
 *.egg-info/
+.hypothesis/
 
 # OS generated files
 .DS_Store
