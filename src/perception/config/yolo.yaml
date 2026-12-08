@@ -1,8 +1,7 @@
-# yolo_node tuning values, loaded by launch/yolo.launch.py.
+# yolo_node settings, loaded by launch/yolo.launch.py and full_system.launch.py.
 #
-# Change a value here and relaunch: no code change and no live `ros2 param set`
-# needed. conf_threshold can still be changed on a running node with
-# `ros2 param set`.
+# Startup settings (image_topic, rate_hz, threads) need a relaunch; no rebuild needed.
+# conf_threshold can also be changed live on a running node with `ros2 param set`.
 #
 # Detected classes are not a parameter: they are fixed by MODEL_CLASSES in
 # yolo_node.py, so the published contract doesn't change with config.
@@ -15,6 +14,13 @@
 # (the deploy services override it with the mounted /opt/ap1/models path).
 /**:
   ros__parameters:
+    # RealSense colour stream, as recorded in the team rosbags
+    image_topic: camera/camera/color/image_raw
+    # Max detection rate (Hz). Frames arriving sooner than this are skipped, so the
+    # 20 Hz camera is processed at 10 Hz; a slower camera gets every frame.
+    rate_hz: 10.0
+    # CPU threads onnxruntime uses per inference. More isn't faster on a busy machine.
+    threads: 4
     # Min detection confidence, 0-1. YOLO26 is end-to-end, so this does the
     # real filtering: there is no NMS IoU threshold to tune.
     conf_threshold: 0.25

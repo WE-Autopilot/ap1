@@ -19,7 +19,6 @@ Every STATS_PERIOD seconds it logs, at DEBUG level (run with
   is the bottleneck; low busy with missed frames means they're lost before the node.
 """
 import time
-from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -33,14 +32,12 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CameraInfo, Image
 from vision_msgs.msg import LabelInfo, VisionClass
 
+from .frame_pacing import STATS_PERIOD, FrameStats, should_process
 from .road_seg import RoadSeg
 
 CLASS_MAP_TOPIC = "ap1/perception/road_seg/class_map"
 SEG_INFO_TOPIC = "ap1/perception/road_seg/camera_info"
 LABEL_INFO_TOPIC = "ap1/perception/road_seg/label_info"
-
-# Seconds between stats log lines (DEBUG level)
-STATS_PERIOD = 10.0
 
 # The only place the road segmentation model's file name appears. Model files live
 # in src/perception/models/ (Git LFS) and are installed to the package's share folder.
@@ -50,21 +47,6 @@ ROAD_SEG_MODEL_FILE = "yolo26n-sem.onnx"
 def default_road_seg_model() -> str:
     """Path to the road segmentation model installed with the package: <ap1_perception share>/models."""
     return str(Path(get_package_share_directory("ap1_perception")) / "models" / ROAD_SEG_MODEL_FILE)
-
-
-def should_process(stamp: float, last_processed: float | None, min_period: float) -> bool:
-    """Rate cap: whether to segment a frame stamped `stamp` (s, camera time).
-
-    Skips frames stamped less than min_period after the last segmented one. Camera stamps,
-    not the system clock, so the same frames are kept on the car and on a bag played at
-    any --rate. The 0.9 is slack for jitter, so a 10 Hz camera still gets every frame
-    while a 20 Hz camera (the AP1 camera) gets every other one at 10 Hz. A stamp earlier
-    than last_processed (a bag played with --loop jumping back) is processed and starts afresh.
-    """
-    if last_processed is None:
-        return True
-    gap = stamp - last_processed
-    return gap < 0 or gap >= 0.9 * min_period
 
 
 def scale_camera_info(info: CameraInfo, width: int, height: int) -> CameraInfo:
@@ -101,19 +83,7 @@ class RoadSegNode(Node):
         self._bridge = CvBridge()
         self._camera_info: CameraInfo | None = None
         self._last_processed: float | None = None  # camera stamp (s) of the last segmented frame
-
-        # Camera timestamps, to count frames that never reached the node
-        self._last_stamp: float | None = None
-        self._frame_period: float | None = None  # smallest gap seen between camera frames
-
-        # Counters for the stats log line (reset after each line)
-        self._received = 0
-        self._skipped = 0
-        self._processed = 0
-        self._missed = 0
-        self._step_time = defaultdict(float)  # seconds per step, summed over processed frames
-        self._busy_time = 0.0                 # seconds spent inside the image callback
-        self._stats_start = time.perf_counter()
+        self._stats = FrameStats()
 
         # Startup-only parameters: changing these needs a node restart (not a rebuild).
         # model_path defaults to the model installed with the package.
@@ -125,6 +95,10 @@ class RoadSegNode(Node):
                                    'CameraInfo of image_topic', True)
         rate_hz = self._declare('rate_hz', 10.0, 'Max segmentation rate; frames arriving sooner are skipped', True)
         threads = self._declare('threads', 4, 'CPU threads onnxruntime uses for inference', True)
+        if rate_hz <= 0:
+            raise ValueError(f'rate_hz must be positive, got {rate_hz}')
+        if threads < 1:
+            raise ValueError(f'threads must be >= 1, got {threads}')
         self._min_period = 1.0 / rate_hz
 
         self._model = RoadSeg(model_path=model_path, device=device, threads=threads)
@@ -168,25 +142,15 @@ class RoadSegNode(Node):
 
     def _image_callback(self, msg: Image) -> None:
         start = time.perf_counter()
-        self._received += 1
         stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
-        self._count_missed(stamp)
+        self._stats.record_received(stamp)
 
         if should_process(stamp, self._last_processed, self._min_period):
             self._last_processed = stamp
             self._process(msg)
         else:
-            self._skipped += 1
-        self._busy_time += time.perf_counter() - start
-
-    def _count_missed(self, stamp: float) -> None:
-        """Count camera frames that never reached the node, from gaps in their timestamps."""
-        if self._last_stamp is not None:
-            gap = stamp - self._last_stamp
-            if gap > 0:  # a bag played with --loop jumps back at each restart: ignore that
-                self._frame_period = gap if self._frame_period is None else min(self._frame_period, gap)
-                self._missed += max(round(gap / self._frame_period) - 1, 0)
-        self._last_stamp = stamp
+            self._stats.record_skipped()
+        self._stats.add_busy(time.perf_counter() - start)
 
     def _process(self, image_msg: Image) -> None:
         t0 = time.perf_counter()
@@ -194,7 +158,6 @@ class RoadSegNode(Node):
         t1 = time.perf_counter()
         class_map = self._model(rgb)  # preprocessing + inference
         t2 = time.perf_counter()
-        self._processed += 1
 
         # Built by hand: the pip cv_bridge (native uv setup) calls ndarray.tostring()
         # in cv2_to_imgmsg, which numpy 2 removed.
@@ -212,26 +175,17 @@ class RoadSegNode(Node):
             self._info_pub.publish(info)
         t3 = time.perf_counter()
 
-        self._step_time['convert'] += t1 - t0
-        self._step_time['model'] += t2 - t1
-        self._step_time['publish'] += t3 - t2
+        self._stats.record_processed({
+            'convert': t1 - t0,
+            'model': t2 - t1,
+            'publish': t3 - t2,
+        })
 
     def _log_stats(self) -> None:
         """Log the last period's frame counts, step times and busy share, then reset them."""
-        elapsed = time.perf_counter() - self._stats_start
-        if self._received:
-            n = max(self._processed, 1)
-            steps = {name: 1000 * self._step_time[name] / n for name in ('convert', 'model', 'publish')}
-            total = sum(steps.values())
-            self.get_logger().debug(
-                f"last {elapsed:.1f} s: received {self._received} (missed {self._missed}, skipped {self._skipped}), "
-                f"processed {self._processed} | "
-                + ", ".join(f"{name} {ms:.0f}" for name, ms in steps.items())
-                + f" = {total:.0f} ms/frame | busy {100 * self._busy_time / elapsed:.0f}%")
-        self._received = self._skipped = self._processed = self._missed = 0
-        self._step_time.clear()
-        self._busy_time = 0.0
-        self._stats_start = time.perf_counter()
+        line = self._stats.format_and_reset(('convert', 'model', 'publish'))
+        if line is not None:
+            self.get_logger().debug(line)
 
 
 def main(args=None):

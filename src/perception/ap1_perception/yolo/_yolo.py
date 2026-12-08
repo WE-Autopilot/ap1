@@ -32,14 +32,16 @@ _MAX_WH = 7680  # per-class box offset that makes NMS class-aware
 
 class YOLO:
     def __init__(self, model_path, classes=None, K=None, device="auto",
-                 conf=0.25, iou=0.7, max_det=300):
-        self.session = create_session(model_path, device)
+                 conf=0.25, iou=0.7, max_det=300, threads=4):
+        self.session = create_session(model_path, device, threads)
 
         model_input = self.session.get_inputs()[0]
         self.input_name = model_input.name
-        # A fixed-size export needs exactly imgsz x imgsz; a dynamic one takes the
-        # smallest stride-aligned rectangle, which is what ultralytics does.
-        self.dynamic = not all(isinstance(d, int) for d in model_input.shape[2:])
+        # A fixed-size export requires its exact (H, W) input shape (e.g. 640x640 or 448x768);
+        # a dynamic one takes the smallest stride-aligned rectangle up to _IMGSZ.
+        shape_hw = model_input.shape[2:]
+        self.dynamic = not all(isinstance(d, int) for d in shape_hw)
+        self.input_h, self.input_w = (_IMGSZ, _IMGSZ) if self.dynamic else shape_hw
         # End-to-end models (YOLO26) output final detections: (1, max_det, 6)
         self.end2end = self.session.get_outputs()[0].shape[-1] == 6
 
@@ -89,9 +91,11 @@ class YOLO:
     def _preprocess(self, img):
         """Letterbox to the model input size; returns the NCHW blob, (gain_x, gain_y) and (pad_x, pad_y)."""
         h, w = img.shape[:2]
-        r = min(_IMGSZ / h, _IMGSZ / w)
+        input_h = getattr(self, 'input_h', _IMGSZ)
+        input_w = getattr(self, 'input_w', _IMGSZ)
+        r = min(input_h / h, input_w / w)
         new_w, new_h = max(round(w * r), 1), max(round(h * r), 1)
-        dw, dh = _IMGSZ - new_w, _IMGSZ - new_h
+        dw, dh = input_w - new_w, input_h - new_h
         if self.dynamic:
             dw, dh = dw % _STRIDE, dh % _STRIDE
         dw, dh = dw / 2, dh / 2
