@@ -5,7 +5,6 @@ string SIGN_PREFIX="sign."
 string PEDESTRIAN="pedestrian"
 string VEHICLE="vehicle"
 string SIGN_STOP="sign.stop"
-string SIGN_ANIMAL_CROSSING="sign.animal_crossing"
 string SIGN_OTHER="sign.other"
 string UNKNOWN="unknown"
 
