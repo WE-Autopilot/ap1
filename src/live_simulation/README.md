@@ -81,9 +81,10 @@ and replace `[est]` with the measurement source.
      -p image_topic:=/sensing/camera/front/image_raw \
      -p camera_info_topic:=/sensing/camera/front/camera_info
 
-   # yolo_node (remaps COLOR_TOPIC):
+   # yolo_node (uses parameters in yolo.yaml):
    ros2 run ap1_perception yolo_node --ros-args \
-     -r camera/camera/color/image_raw:=/sensing/camera/front/image_raw
+     --params-file /ws/install/ap1_perception/share/ap1_perception/config/yolo.yaml \
+     -p image_topic:=/sensing/camera/front/image_raw
    ```
 
 ## Unit Tests (No CARLA or ROS 2 Required)
