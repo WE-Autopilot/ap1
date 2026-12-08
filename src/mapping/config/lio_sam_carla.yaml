@@ -1,6 +1,6 @@
 # LIO-SAM params for the CARLA sensor set (filtered bags from simulation/filter_bag.py).
 # Based on lio_sam_paper.yaml. Every change from it is tagged [CHANGED] with the reason.
-# Sources: simulation/README.md, simulation/config/airy_lite.yaml, cv7_ahrs.yaml, mounts.yaml
+# Sources: simulation/config/README.md, simulation/config/airy_lite.yaml, cv7_ahrs.yaml, mounts.yaml
 /**:
   ros__parameters:
     use_sim_time: true
@@ -54,7 +54,7 @@
     imuGravity: 9.81              # [CHANGED] CARLA's g
     imuRPYWeight: 0.01
 
-    # Extrinsics: simulation/README.md "Extrinsics" table, from mounts.yaml
+    # Extrinsics: simulation/config/README.md "Extrinsics" table, from mounts.yaml
     # (LiDAR 2.5 m up, IMU 1.5 m up, both level). IMU position in the LiDAR frame.
     extrinsicTrans:  [ 0.0,  0.0, -1.0 ]   # [CHANGED]
     extrinsicRot:    [ 1.0,  0.0,  0.0,    # [CHANGED] both level, same axes

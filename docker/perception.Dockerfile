@@ -1,0 +1,14 @@
+# Perception module. Copies over source code built by colcon and relevant to perception.
+# Also present as an intermediary for dependency management in build stages.
+
+########################## source ##########################
+FROM base AS source
+WORKDIR ${AP1_WS}/src
+# ap1_msgs: the message package every module shares
+COPY src/msgs msgs
+COPY src/perception perception
+
+####################### dependencies #######################
+# Dependencies rosdep can't express go here. Use it as a last resort: anything
+# declared in src/perception/package.xml is installed by base.Dockerfile.
+FROM base AS dependencies

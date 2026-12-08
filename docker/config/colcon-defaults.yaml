@@ -1,0 +1,9 @@
+# colcon's defaults for the dev containers, mounted at ~/.colcon/defaults.yaml
+# (where colcon looks by itself), so a plain `colcon build` gets these flags.
+# Per-package CMake settings (Release, BUILD_TESTING) stay in /colcon.meta.
+# Passing your own --cmake-args replaces this list for that run.
+build:
+  # Python edits apply without rebuilding
+  symlink-install: true
+  # build/<pkg>/compile_commands.json, for IDE code insight (merged by .devcontainer)
+  cmake-args: [-DCMAKE_EXPORT_COMPILE_COMMANDS=ON]

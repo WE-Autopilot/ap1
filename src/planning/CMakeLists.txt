@@ -11,7 +11,6 @@ find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(ap1_msgs REQUIRED)
-find_package(yaml-cpp REQUIRED)
 
 add_executable(planner_node
   src/behaviours.cpp
@@ -35,9 +34,6 @@ ament_target_dependencies(
   geometry_msgs
   ap1_msgs
 )
-target_link_libraries(planner_node 
-  yaml-cpp
-)
 
 install(TARGETS
   planner_node
@@ -52,6 +48,8 @@ install(DIRECTORY config
 if(BUILD_TESTING)
   # disable linting for now bc uncrustify style checks conflict with my clang configs
   # use the clang-format file to format your code 
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_planning_dummy test/test_planning_dummy.cpp)
 endif()
 
 ament_package()
