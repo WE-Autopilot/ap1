@@ -28,7 +28,6 @@ MODEL_CLASSES = {
     5: ObjectClass.VEHICLE,     # bus
     7: ObjectClass.VEHICLE,     # truck
     11: ObjectClass.SIGN_STOP,  # stop sign
-    **{coco_id: ObjectClass.ANIMAL for coco_id in range(14, 24)},  # bird to giraffe
 }
 
 
