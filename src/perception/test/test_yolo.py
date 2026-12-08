@@ -1,4 +1,7 @@
-"""Unit tests for the YOLO wrapper's pre- and post-processing. No model or GPU needed."""
+"""Pure-Python unit tests for the YOLO wrapper's pre/post-processing and ONNX shape handling.
+
+Needs no ROS runtime, model file, or GPU; ROS node wiring is covered by test_yolo_node_unit.py.
+"""
 from types import SimpleNamespace
 
 import numpy as np

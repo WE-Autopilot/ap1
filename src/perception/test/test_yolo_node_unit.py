@@ -1,4 +1,7 @@
-"""Unit tests for YoloNode's ROS parameters, QoS and stamp-based rate cap. No model needed."""
+"""In-process ROS 2 unit tests for YoloNode's parameters, QoS, and stamp-based rate cap.
+
+Boots rclpy with a stub detector (no ONNX model or GPU); live end-to-end tests are in test/deploy/test_yolo_node.py.
+"""
 import numpy as np
 import pytest
 import rclpy
