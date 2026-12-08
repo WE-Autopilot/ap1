@@ -23,7 +23,7 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import Image
 from vision_msgs.msg import Detection2D, Detection2DArray, ObjectHypothesisWithPose
 
-from .frame_pacing import STATS_PERIOD, FrameStats, should_process
+from .frame_pacing import STATS_PERIOD, FramePacer
 from .yolo import YOLO
 
 
@@ -51,12 +51,10 @@ def default_yolo_model() -> str:
 
 
 class YoloNode(Node):
-    def __init__(self):
-        super().__init__('ap1_perception_yolo')
+    def __init__(self, **kwargs):
+        super().__init__('ap1_perception_yolo', **kwargs)
 
         self._bridge = CvBridge()
-        self._last_processed: float | None = None  # camera stamp (s) of the last detected frame
-        self._stats = FrameStats()
 
         # Startup-only parameters: changing these needs a node restart (not a rebuild).
         # model_path defaults to the model installed with the package, so
@@ -67,11 +65,7 @@ class YoloNode(Node):
         image_topic = self._declare('image_topic', COLOR_TOPIC, 'Camera image to run object detection on', True)
         rate_hz = self._declare('rate_hz', 10.0, 'Max detection rate; frames arriving sooner are skipped', True)
         threads = self._declare('threads', 4, 'CPU threads onnxruntime uses for inference', True)
-        if rate_hz <= 0:
-            raise ValueError(f'rate_hz must be positive, got {rate_hz}')
-        if threads < 1:
-            raise ValueError(f'threads must be >= 1, got {threads}')
-        self._min_period = 1.0 / rate_hz
+        self._pacer = FramePacer(rate_hz)
 
         # Tuning parameter: can also be changed live with `ros2 param set`.
         self._declare('conf_threshold', 0.25, 'Min detection confidence, 0-1')
@@ -116,18 +110,10 @@ class YoloNode(Node):
         self._model.conf = self.get_parameter('conf_threshold').value
 
     def _image_callback(self, color_msg: Image) -> None:
-        start = time.perf_counter()
         stamp = color_msg.header.stamp.sec + color_msg.header.stamp.nanosec * 1e-9
-        self._stats.record_received(stamp)
+        self._pacer.on_frame(stamp, lambda: self._process(color_msg))
 
-        if should_process(stamp, self._last_processed, self._min_period):
-            self._last_processed = stamp
-            self._process(color_msg)
-        else:
-            self._stats.record_skipped()
-        self._stats.add_busy(time.perf_counter() - start)
-
-    def _process(self, color_msg: Image) -> None:
+    def _process(self, color_msg: Image) -> dict[str, float]:
         # Always publish, with the source image's header (stamp and camera
         # frame): an empty array means nothing was detected in this frame.
         t0 = time.perf_counter()
@@ -144,15 +130,11 @@ class YoloNode(Node):
         self._pub.publish(out)
         t3 = time.perf_counter()
 
-        self._stats.record_processed({
-            'convert': t1 - t0,
-            'model': t2 - t1,
-            'publish': t3 - t2,
-        })
+        return {'convert': t1 - t0, 'model': t2 - t1, 'publish': t3 - t2}
 
     def _log_stats(self) -> None:
         """Log the last period's frame counts, step times and busy share, then reset them."""
-        line = self._stats.format_and_reset(('convert', 'model', 'publish'))
+        line = self._pacer.format_and_reset(('convert', 'model', 'publish'))
         if line is not None:
             self.get_logger().debug(line)
 

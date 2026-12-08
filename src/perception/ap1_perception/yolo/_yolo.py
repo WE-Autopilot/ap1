@@ -91,11 +91,9 @@ class YOLO:
     def _preprocess(self, img):
         """Letterbox to the model input size; returns the NCHW blob, (gain_x, gain_y) and (pad_x, pad_y)."""
         h, w = img.shape[:2]
-        input_h = getattr(self, 'input_h', _IMGSZ)
-        input_w = getattr(self, 'input_w', _IMGSZ)
-        r = min(input_h / h, input_w / w)
+        r = min(self.input_h / h, self.input_w / w)
         new_w, new_h = max(round(w * r), 1), max(round(h * r), 1)
-        dw, dh = input_w - new_w, input_h - new_h
+        dw, dh = self.input_w - new_w, self.input_h - new_h
         if self.dynamic:
             dw, dh = dw % _STRIDE, dh % _STRIDE
         dw, dh = dw / 2, dh / 2

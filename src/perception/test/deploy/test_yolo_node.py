@@ -57,8 +57,7 @@ def generate_test_description():
         package='ap1_perception',
         executable='yolo_node',
         output='screen',
-        parameters=[{'model_path': str(MODEL_PATH), 'device': pick_device(),
-                     'image_topic': COLOR_TOPIC}],
+        parameters=[{'model_path': str(MODEL_PATH), 'device': pick_device()}],
     )
     return LaunchDescription([yolo_node, ReadyToTest()])
 

@@ -52,22 +52,13 @@ def test_yolo_node_qos_params_and_rate_cap(ros_context, monkeypatch):
     monkeypatch.setattr(yolo_node, 'YOLO', FakeYOLO)
     published = []
 
-    # Override startup parameters directly via rclpy node args
-    node = yolo_node.YoloNode.__new__(yolo_node.YoloNode)
-    orig_init = yolo_node.Node.__init__
-
-    def init_with_overrides(self, name, **kwargs):
-        overrides = [
-            Parameter('model_path', value='fake.onnx'),
-            Parameter('device', value='cpu'),
-            Parameter('image_topic', value='custom/front/image_raw'),
-            Parameter('rate_hz', value=10.0),
-            Parameter('threads', value=2),
-        ]
-        orig_init(self, name, parameter_overrides=overrides, **kwargs)
-
-    monkeypatch.setattr(yolo_node.Node, '__init__', init_with_overrides)
-    yolo_node.YoloNode.__init__(node)
+    node = yolo_node.YoloNode(parameter_overrides=[
+        Parameter('model_path', value='fake.onnx'),
+        Parameter('device', value='cpu'),
+        Parameter('image_topic', value='custom/front/image_raw'),
+        Parameter('rate_hz', value=10.0),
+        Parameter('threads', value=2),
+    ])
     try:
         assert node._model.threads == 2
         assert node._model.device == 'cpu'
@@ -90,18 +81,11 @@ def test_yolo_node_qos_params_and_rate_cap(ros_context, monkeypatch):
         node.destroy_node()
 
 
-@pytest.mark.parametrize('bad_param', [
-    Parameter('rate_hz', value=0.0),
-    Parameter('rate_hz', value=-5.0),
-    Parameter('threads', value=0),
-])
-def test_yolo_node_rejects_invalid_startup_params(ros_context, monkeypatch, bad_param):
+@pytest.mark.parametrize('rate_hz', [0.0, -5.0])
+def test_yolo_node_rejects_non_positive_rate_hz(ros_context, monkeypatch, rate_hz):
     monkeypatch.setattr(yolo_node, 'YOLO', FakeYOLO)
-    orig_init = yolo_node.Node.__init__
-
-    def init_with_bad(self, name, **kwargs):
-        orig_init(self, name, parameter_overrides=[Parameter('model_path', value='fake.onnx'), bad_param], **kwargs)
-
-    monkeypatch.setattr(yolo_node.Node, '__init__', init_with_bad)
-    with pytest.raises(ValueError):
-        yolo_node.YoloNode()
+    with pytest.raises(ValueError, match='rate_hz'):
+        yolo_node.YoloNode(parameter_overrides=[
+            Parameter('model_path', value='fake.onnx'),
+            Parameter('rate_hz', value=rate_hz),
+        ])

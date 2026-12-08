@@ -1,9 +1,10 @@
 """Stamp-based rate capping and periodic stats shared by vision ROS 2 nodes.
 
-Pure Python (no ROS dependency) so unit tests can exercise both helpers directly.
+Pure Python (no ROS dependency) so unit tests can exercise these helpers directly.
 """
 import time
 from collections import defaultdict
+from collections.abc import Callable
 
 # Seconds between stats log lines (DEBUG level)
 STATS_PERIOD = 10.0
@@ -65,7 +66,7 @@ class FrameStats:
         """Add callback execution time (seconds) to the current period's busy total."""
         self._busy_time += duration
 
-    def format_and_reset(self, step_names: tuple[str, ...] = ('convert', 'model', 'publish')) -> str | None:
+    def format_and_reset(self, step_names: tuple[str, ...]) -> str | None:
         """Format the last period's summary line and reset counters, or return None if idle."""
         elapsed = time.perf_counter() - self._stats_start
         line = None
@@ -86,3 +87,34 @@ class FrameStats:
         self._busy_time = 0.0
         self._stats_start = time.perf_counter()
         return line
+
+
+class FramePacer:
+    """Rate-caps incoming camera frames by timestamp and tracks per-period stats."""
+
+    def __init__(self, rate_hz: float) -> None:
+        if rate_hz <= 0:
+            raise ValueError(f'rate_hz must be positive, got {rate_hz}')
+        self._min_period = 1.0 / rate_hz
+        self._last_processed: float | None = None
+        self.stats = FrameStats()
+
+    def on_frame(self, stamp: float, process_fn: Callable[[], dict[str, float]]) -> bool:
+        """Process a frame stamped `stamp` (s) if the rate cap allows; return whether it ran.
+
+        `process_fn` runs the node's work and returns a mapping of step name -> duration (s).
+        """
+        start = time.perf_counter()
+        self.stats.record_received(stamp)
+        ran = should_process(stamp, self._last_processed, self._min_period)
+        if ran:
+            self._last_processed = stamp
+            self.stats.record_processed(process_fn())
+        else:
+            self.stats.record_skipped()
+        self.stats.add_busy(time.perf_counter() - start)
+        return ran
+
+    def format_and_reset(self, step_names: tuple[str, ...]) -> str | None:
+        """Format the last period's summary line and reset counters, or return None if idle."""
+        return self.stats.format_and_reset(step_names)

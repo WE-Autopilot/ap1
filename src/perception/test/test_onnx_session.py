@@ -64,6 +64,14 @@ def test_session_options_limit_threads_and_spinning():
     assert opts.get_session_config_entry('session.intra_op.allow_spinning') == '0'
 
 
+@pytest.mark.parametrize('threads', [0, -2])
+def test_invalid_threads_fails(tmp_path, threads):
+    with pytest.raises(ValueError, match='threads'):
+        onnx_session._session_options(threads)
+    with pytest.raises(ValueError, match='threads'):
+        onnx_session.create_session(tmp_path / 'missing.onnx', threads=threads)
+
+
 def test_missing_model_fails(tmp_path):
     with pytest.raises(FileNotFoundError):
         onnx_session.create_session(tmp_path / 'missing.onnx')

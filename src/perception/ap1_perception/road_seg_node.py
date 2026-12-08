@@ -32,7 +32,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CameraInfo, Image
 from vision_msgs.msg import LabelInfo, VisionClass
 
-from .frame_pacing import STATS_PERIOD, FrameStats, should_process
+from .frame_pacing import STATS_PERIOD, FramePacer
 from .road_seg import RoadSeg
 
 CLASS_MAP_TOPIC = "ap1/perception/road_seg/class_map"
@@ -77,13 +77,11 @@ def scale_camera_info(info: CameraInfo, width: int, height: int) -> CameraInfo:
 
 
 class RoadSegNode(Node):
-    def __init__(self):
-        super().__init__('ap1_perception_road_seg')
+    def __init__(self, **kwargs):
+        super().__init__('ap1_perception_road_seg', **kwargs)
 
         self._bridge = CvBridge()
         self._camera_info: CameraInfo | None = None
-        self._last_processed: float | None = None  # camera stamp (s) of the last segmented frame
-        self._stats = FrameStats()
 
         # Startup-only parameters: changing these needs a node restart (not a rebuild).
         # model_path defaults to the model installed with the package.
@@ -95,11 +93,7 @@ class RoadSegNode(Node):
                                    'CameraInfo of image_topic', True)
         rate_hz = self._declare('rate_hz', 10.0, 'Max segmentation rate; frames arriving sooner are skipped', True)
         threads = self._declare('threads', 4, 'CPU threads onnxruntime uses for inference', True)
-        if rate_hz <= 0:
-            raise ValueError(f'rate_hz must be positive, got {rate_hz}')
-        if threads < 1:
-            raise ValueError(f'threads must be >= 1, got {threads}')
-        self._min_period = 1.0 / rate_hz
+        self._pacer = FramePacer(rate_hz)
 
         self._model = RoadSeg(model_path=model_path, device=device, threads=threads)
         self.get_logger().info(
@@ -141,18 +135,10 @@ class RoadSegNode(Node):
         self._camera_info = msg
 
     def _image_callback(self, msg: Image) -> None:
-        start = time.perf_counter()
         stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
-        self._stats.record_received(stamp)
+        self._pacer.on_frame(stamp, lambda: self._process(msg))
 
-        if should_process(stamp, self._last_processed, self._min_period):
-            self._last_processed = stamp
-            self._process(msg)
-        else:
-            self._stats.record_skipped()
-        self._stats.add_busy(time.perf_counter() - start)
-
-    def _process(self, image_msg: Image) -> None:
+    def _process(self, image_msg: Image) -> dict[str, float]:
         t0 = time.perf_counter()
         rgb = self._bridge.imgmsg_to_cv2(image_msg, desired_encoding='rgb8')
         t1 = time.perf_counter()
@@ -175,15 +161,11 @@ class RoadSegNode(Node):
             self._info_pub.publish(info)
         t3 = time.perf_counter()
 
-        self._stats.record_processed({
-            'convert': t1 - t0,
-            'model': t2 - t1,
-            'publish': t3 - t2,
-        })
+        return {'convert': t1 - t0, 'model': t2 - t1, 'publish': t3 - t2}
 
     def _log_stats(self) -> None:
         """Log the last period's frame counts, step times and busy share, then reset them."""
-        line = self._stats.format_and_reset(('convert', 'model', 'publish'))
+        line = self._pacer.format_and_reset(('convert', 'model', 'publish'))
         if line is not None:
             self.get_logger().debug(line)
 
