@@ -88,23 +88,25 @@ def generate_launch_description():
     )
 
     # == PERCEPTION NODES ==
+    # Settings (camera topics, rate, threads) come from each node's YAML; device
+    # follows AP1_GPU like perception/launch/{yolo,road_seg}.launch.py.
+    perception_share = get_package_share_directory('ap1_perception')
+    perception_device = {'1': 'cuda', '0': 'cpu'}.get(os.environ.get('AP1_GPU'), 'auto')
+    yolo_config = os.path.join(perception_share, 'config', 'yolo.yaml')
     yolo = CriticalNode(
         package='ap1_perception',
         executable='yolo_node',
         name='ap1_yolo',
         output='log',
+        parameters=[yolo_config, {'device': perception_device}],
     )
-    # Settings (camera topics, rate) come from road_seg.yaml; device follows AP1_GPU
-    # like perception/launch/road_seg.launch.py
-    road_seg_config = os.path.join(
-        get_package_share_directory('ap1_perception'), 'config', 'road_seg.yaml')
-    road_seg_device = {'1': 'cuda', '0': 'cpu'}.get(os.environ.get('AP1_GPU'), 'auto')
+    road_seg_config = os.path.join(perception_share, 'config', 'road_seg.yaml')
     road_seg = CriticalNode(
         package='ap1_perception',
         executable='road_seg_node',
         name='ap1_road_seg',
         output='log',
-        parameters=[road_seg_config, {'device': road_seg_device}],
+        parameters=[road_seg_config, {'device': perception_device}],
     )
 
     # == CONSOLE NODE ==

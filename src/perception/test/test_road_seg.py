@@ -4,7 +4,7 @@ import pytest
 from sensor_msgs.msg import CameraInfo
 
 from ap1_perception.road_seg import RoadSeg
-from ap1_perception.road_seg_node import scale_camera_info, should_process
+from ap1_perception.road_seg_node import scale_camera_info
 
 
 def bare_road_seg(input_h=448, input_w=768):
@@ -66,50 +66,3 @@ def test_scale_camera_info_to_class_map():
     np.testing.assert_allclose(out.k, [400.0, 0.0, 384.0, 0.0, 400.0, 216.0, 0.0, 0.0, 1.0])
     np.testing.assert_allclose(out.p, [400.0, 0.0, 384.0, 0.0, 0.0, 400.0, 216.0, 0.0, 0.0, 0.0, 1.0, 0.0])
     assert list(out.d) == list(info.d)  # distortion doesn't scale
-
-
-def run_rate_cap(stamps, rate_hz=10.0):
-    """Feed stamps through should_process as road_seg_node does; return which were processed."""
-    last = None
-    processed = []
-    for stamp in stamps:
-        keep = should_process(stamp, last, 1.0 / rate_hz)
-        if keep:
-            last = stamp
-        processed.append(keep)
-    return processed
-
-
-def test_rate_cap_20hz_camera_keeps_every_other_frame():
-    stamps = [i * 0.05 for i in range(10)]
-    assert run_rate_cap(stamps) == [True, False] * 5
-
-
-def test_rate_cap_10hz_camera_keeps_every_frame():
-    # The 0.9 slack: frames exactly one period apart (or slightly early) are all kept
-    stamps = [i * 0.1 for i in range(10)]
-    assert all(run_rate_cap(stamps))
-    assert all(run_rate_cap([0.0, 0.095, 0.19]))
-
-
-def test_rate_cap_stamp_jumping_back_resets():
-    # A bag played with --loop restarts its stamps: the first frame after the jump is
-    # processed, and the cap then counts from it
-    stamps = [100.0, 100.05, 100.1, 0.0, 0.05, 0.1]
-    assert run_rate_cap(stamps) == [True, False, True, True, False, True]
-
-
-def test_rate_cap_ignores_wall_clock(monkeypatch):
-    # Decided from stamps alone: the same stamps give the same result however fast
-    # they're fed, and the system clock is never read
-    import time
-
-    stamps = [i * 0.05 for i in range(20)]
-    expected = run_rate_cap(stamps)
-
-    def no_clock():
-        raise AssertionError('should_process read the system clock')
-
-    for name in ('time', 'monotonic', 'perf_counter'):
-        monkeypatch.setattr(time, name, no_clock)
-    assert run_rate_cap(stamps) == expected

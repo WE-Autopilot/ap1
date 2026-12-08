@@ -41,6 +41,8 @@ def _session_options(threads: int) -> ort.SessionOptions:
     jobs. That keeps several cores at 100% even while idle, starves the other nodes
     and makes laptops throttle.
     """
+    if threads < 1:
+        raise ValueError(f"threads must be >= 1, got {threads}")
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = threads  # threads that split one operation's maths between them
     opts.inter_op_num_threads = 1        # run the model's operations one after another
@@ -54,6 +56,7 @@ def create_session(model_path, device: str = "auto", threads: int = 4) -> ort.In
     Fails early on a missing file or an unfetched Git LFS pointer, and when CUDA
     is requested but silently falls back to CPU.
     """
+    opts = _session_options(threads)
     model_path = Path(model_path)
     if not model_path.is_file():
         raise FileNotFoundError(f"Model not found at '{model_path}'")
@@ -66,7 +69,7 @@ def create_session(model_path, device: str = "auto", threads: int = 4) -> ort.In
 
     session = ort.InferenceSession(
         str(model_path),
-        sess_options=_session_options(threads),
+        sess_options=opts,
         providers=select_providers(device),
     )
     # onnxruntime silently falls back (CUDA -> CPU) if CUDA's libraries fail to load

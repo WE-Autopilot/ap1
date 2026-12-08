@@ -8,8 +8,15 @@
 # KITTI raw drives, AP1.26 sensing contract. CC BY-NC-SA 3.0: non-commercial.
 [kitti]
 repo = "WEAP26/KITTI_mcap"
-revision = "95978dec5ba327ad5e9af389fb75f3c5f755a677"
+revision = "48b7bd3328de660e0bdac2e9f937b0316deca3f8"
 bags = [
+    "2011_09_26_drive_0001",
     "2011_09_26_drive_0005",
+    "2011_09_26_drive_0014",
+    "2011_09_26_drive_0015",
+    "2011_09_26_drive_0035",
+    "2011_09_26_drive_0039",
+    "2011_09_26_drive_0052",
     "2011_09_26_drive_0060",
+    "2011_09_26_drive_0091",
 ]
