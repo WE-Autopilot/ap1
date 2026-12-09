@@ -426,6 +426,9 @@ class OnnxPlanT2Proposer:
             sess_options.intra_op_num_threads = intra_op_num_threads
             sess_options.inter_op_num_threads = inter_op_num_threads
 
+            if hasattr(ort, "preload_dlls"):
+                ort.preload_dlls()
+
             try:
                 session: _OnnxSessionProtocol = ort.InferenceSession(
                     str(self._model_path),

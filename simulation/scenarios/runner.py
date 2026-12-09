@@ -257,6 +257,7 @@ def run_live_scenario(
     cand_fault_end: Optional[float] = None
     traveled_m = 0.0
     prev_xy: Optional[tuple[float, float]] = None
+    stuck_since_s: Optional[float] = None
 
     try:
         # Wait for live /clock + localization + diagnostics heartbeats + command subscriber
@@ -440,6 +441,20 @@ def run_live_scenario(
                 and v <= spec.thresholds.stop_speed_threshold_mps
             ):
                 break
+
+            # Fast-fail if ego is stuck stationary for > 20 s outside intentional holds
+            intentional_hold = (
+                (stop_sent_t is not None and not resume_sent)
+                or (state["min_obs_dist"] is not None)
+                or at_stop_line
+            )
+            if traveled_m > 2.0 and v <= 0.03 and not intentional_hold:
+                if stuck_since_s is None:
+                    stuck_since_s = sim_s
+                elif (sim_s - stuck_since_s) >= 20.0:
+                    break
+            else:
+                stuck_since_s = None
     finally:
         node.destroy_node()
 

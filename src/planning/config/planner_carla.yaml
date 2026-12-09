@@ -4,13 +4,15 @@
 trajectory_node:
   ros__parameters:
     wheelbase_m: 2.85
-    max_steering_angle_rad: 1.05
+    max_steering_angle_rad: 1.22
     vehicle_length_m: 4.70
-    vehicle_width_m: 1.85
+    vehicle_width_m: 1.75
     rear_overhang_m: 0.90
-    num_footprint_circles: 4
-    boundary_margin_m: 0.05
+    num_footprint_circles: 6
+    boundary_margin_m: 0.0
     candidate_timeout_s: 0.75
+    max_lateral_accel_mps2: 1.2
+    max_lateral_accel_hard_mps2: 3.0
 
 planning_viz_node:
   ros__parameters:

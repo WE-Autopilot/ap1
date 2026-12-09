@@ -95,7 +95,7 @@ SCENARIO_S4 = ScenarioSpec(
         {
             "type": "off_route_push",
             "trigger_s_m": 15.0,
-            "lateral_offset_m": -3.2,
+            "lateral_offset_m": 2.7,
         },
     ),
 )

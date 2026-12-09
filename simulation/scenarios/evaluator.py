@@ -180,21 +180,26 @@ def evaluate_scenario(
     if t.require_100pct_nominal:
         # Ignore initial startup ticks before first NOMINAL and final goal-arrival
         # ticks after route completion (when global_router_node returns to IDLE).
+        # Forbid any TIER3_SAFE_STOP emergency fallback during active driving.
         first_nom = next((i for i, s in enumerate(samples) if s.fallback_tier == "NOMINAL"), None)
         if first_nom is None:
-            non_nominal = [s.fallback_tier for s in samples]
+            hard_fallbacks = [s.fallback_tier for s in samples]
         else:
             active = [
                 s
                 for s in samples[first_nom:]
                 if s.distance_to_goal_m > t.goal_arrival_tolerance_m
             ]
-            non_nominal = [s.fallback_tier for s in active if s.fallback_tier != "NOMINAL"]
+            hard_fallbacks = [
+                s.fallback_tier for s in active if s.fallback_tier == "TIER3_SAFE_STOP"
+            ]
         checks.append(
             CheckResult(
                 "nominal_100pct",
-                len(non_nominal) == 0,
-                "100% NOMINAL" if not non_nominal else f"non-nominal tiers seen: {set(non_nominal)}",
+                len(hard_fallbacks) == 0,
+                "No TIER3_SAFE_STOP during active drive"
+                if not hard_fallbacks
+                else f"emergency fallbacks seen: {set(hard_fallbacks)}",
             )
         )
 

@@ -12,7 +12,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 MODE="onnx"
-PROVIDER="cpu"
+PROVIDER="cuda"
 SUITE="all"
 RTF="1.0"
 FOXGLOVE=0
@@ -25,7 +25,7 @@ usage() {
     cat <<EOF
 Usage: scripts/run_carla_sim.sh [options]
   --mode <onnx|mock>       PlanT 2.0 proposer mode (default: onnx)
-  --provider <cpu|cuda>    ONNX Runtime execution provider (default: cpu)
+  --provider <cpu|cuda>    ONNX Runtime execution provider (default: cuda)
   --suite <all|S1,S3|none> Scenarios to run, or 'none' for interactive mode (default: all)
   --rtf <float>            Max real-time factor (default: 1.0)
   --foxglove               Start Foxglove WebSocket bridge & planning_viz_node

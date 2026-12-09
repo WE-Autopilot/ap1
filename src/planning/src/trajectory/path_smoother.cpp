@@ -265,15 +265,18 @@ SmoothedPath PathSmoother::smooth(
     //    When ego has a lateral tracking offset from the candidate path (e.g.
     //    mid-turn or during off-route rejoin), skip leading knots that are too
     //    close longitudinally to bridge without an artificial G1 curvature spike.
+    const double dx0 = dedup[0].x - ego_odom.x;
+    const double dy0 = dedup[0].y - ego_odom.y;
+    const double initial_lat = std::abs(-dx0 * hy + dy0 * hx);
+    const double min_rejoin_fwd =
+        (initial_lat > 0.08) ? std::min(10.0, std::max(1.2, 3.5 * initial_lat)) : 0.0;
     std::size_t rejoin_idx = 0;
     while (rejoin_idx + 2 < dedup.size())
     {
         const double dx = dedup[rejoin_idx].x - ego_odom.x;
         const double dy = dedup[rejoin_idx].y - ego_odom.y;
         const double fwd = dx * hx + dy * hy;
-        const double lat = std::abs(-dx * hy + dy * hx);
-        const double min_rejoin_fwd = std::min(8.0, std::max(1.2, 5.0 * lat));
-        if (lat > 0.08 && fwd < min_rejoin_fwd)
+        if (fwd < min_rejoin_fwd)
         {
             ++rejoin_idx;
         }
