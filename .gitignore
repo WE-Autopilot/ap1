@@ -38,5 +38,6 @@ bags/
 
 # Model weights (keep only tiny CI test fixtures tracked)
 *.onnx
+src/planning/models/
 !src/planning/test/fixtures/plant2_dummy.onnx
 !docker/tests/add.onnx
