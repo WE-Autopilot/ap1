@@ -103,7 +103,7 @@ def _load_plant2_model(plant2_repo: Path, checkpoint_path: Path):
 
     ckpt = torch.load(str(checkpoint_path), map_location="cpu", weights_only=False)
     cfg = ckpt["hyper_parameters"]["cfg"]
-    model = HFLM(cfg)
+    model = HFLM(cfg.model.network, cfg)
 
     raw_state = ckpt["state_dict"]
     if all(k.startswith("model.") for k in raw_state):
@@ -162,7 +162,7 @@ def _build_empty_scene_inputs(fixture: Dict[str, Any]) -> Dict[str, np.ndarray]:
 
 def _verify_exported_onnx(
     output_path: Path,
-    wrapper,
+    raw_model,
     fixture: Dict[str, Any],
     *,
     skip_parity_check: bool,
@@ -196,12 +196,21 @@ def _verify_exported_onnx(
     if skip_parity_check:
         return
 
-    # 3. PyTorch vs ORT CPU parity across N = 0, 2, 6 objects
+    # 3. Upstream HFLM (PyTorch) vs ORT CPU parity across N = 0, 2, 6 objects
     with torch.no_grad():
         for n_objs in (0, 2, 6):
             np_inputs = _make_sample_tensors(n_objs)
-            pt_inputs = tuple(torch.from_numpy(a) for a in np_inputs)
-            pt_path, pt_wps = wrapper(*pt_inputs)
+            x_objs_t, idxs_t, route_t, sl_t, bev_t = (torch.from_numpy(a) for a in np_inputs)
+            _, _, (pt_path, pt_wps, _), _ = raw_model(
+                {
+                    "x_objs": x_objs_t,
+                    "idxs": idxs_t,
+                    "route_original": route_t,
+                    "speed_limit": sl_t,
+                    "BEV": bev_t,
+                    "y_objs": None,
+                }
+            )
             ort_path, ort_wps = session.run(
                 _OUTPUT_NAMES,
                 dict(zip(_INPUT_NAMES, np_inputs)),
@@ -280,21 +289,48 @@ def main(argv: Sequence[str] | None = None) -> int:
     model = _load_plant2_model(args.plant2_repo, args.checkpoint)
 
     class PlanT2OnnxWrapper(torch.nn.Module):
-        """Export wrapper exposing only the planning head outputs."""
+        """ONNX-safe planning-only wrapper around ``HFLM``.
+
+        Replaces HFLM's boolean-mask scatter loop (which traces into ``NonZero``
+        + static ``Reshape`` ops that break on ``N = 0`` objects) with an
+        exact masked sum over ``tok_emb``, drops the training-only forecasting
+        head and attention map outputs, and preserves static output shapes.
+        """
 
         def __init__(self, inner: torch.nn.Module) -> None:
             super().__init__()
             self.inner = inner
 
         def forward(self, x_objs, idxs, route_original, speed_limit, BEV):  # noqa: N803
-            raw = self.inner(
-                x_objs,
-                idxs=idxs,
-                route_original=route_original,
-                speed_limit=speed_limit,
-                BEV=BEV,
-            )
-            return _extract_planning_outputs(raw)
+            m = self.inner
+            features = x_objs[:, 1:]
+            class_ids = x_objs[:, 0:1]
+
+            embedding = m.tok_emb[0](features) * (class_ids == 0.0).to(features.dtype)
+            for i in range(1, len(m.tok_emb)):
+                embedding = embedding + m.tok_emb[i](features) * (
+                    class_ids == float(i)
+                ).to(features.dtype)
+
+            embedding = embedding[idxs]
+
+            route_tok = m.route_emb(route_original.flatten(1))[:, None]
+            embedding = torch.cat((route_tok, embedding), dim=1)
+
+            speed_tok = m.speed_emb(speed_limit)[:, None]
+            embedding = torch.cat((speed_tok, embedding), dim=1)
+
+            if m.input_bev:
+                bev_tok = m.bev_encoder(BEV)[:, None]
+                embedding = torch.cat((bev_tok, embedding), dim=1)
+
+            wp_tokens = m.wp_token.expand(embedding.shape[0], *m.wp_token.shape)
+            embedding = torch.cat((wp_tokens, embedding), dim=1)
+
+            x = m.model(inputs_embeds=embedding, output_attentions=False).last_hidden_state
+            pred_wps = m.wp_generator(x[:, : m.wp_len, :])
+            pred_path = m.path_generator(x[:, m.wp_len : m.wp_len + m.path_len, :])
+            return pred_path.reshape(1, 20, 2), pred_wps.reshape(1, 8, 2)
 
     wrapper = PlanT2OnnxWrapper(model).eval()
 
@@ -318,7 +354,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     _verify_exported_onnx(
         args.output,
-        wrapper,
+        model,
         fixture,
         skip_parity_check=args.skip_parity_check,
     )
