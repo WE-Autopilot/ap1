@@ -75,3 +75,62 @@ plant2_node:
     adapter_latency_budget_ms: 15.0
     inference_latency_budget_ms: 35.0
     total_latency_budget_ms: 50.0
+
+trajectory_node:
+  ros__parameters:
+    map_bundle_dir: ""
+    timer_rate_hz: 10.0
+    odom_frame: "odom"
+    map_frame: "map"
+    base_frame: "base_link"
+    topics:
+      candidate_path:       /ap1/planning/candidate_path
+      global_route:         /ap1/planning/route
+      vehicle_command:      /ap1/planning/vehicle_command
+      localization_pose:    /ap1/localization/pose
+      speed:                /ap1/actuation/speed
+      localization_objects: /ap1/localization/objects
+      trajectory:           /ap1/planning/trajectory
+      diagnostics:          /ap1/planning/diagnostics
+    # Freshness & health guards
+    candidate_timeout_s: 0.5
+    pose_timeout_s: 0.5
+    speed_timeout_s: 0.5
+    objects_timeout_s: 0.5
+    max_future_skew_s: 0.1
+    require_objects: true
+    max_position_variance_m2: 0.25
+    max_yaw_variance_rad2: 0.15
+    # Vehicle & Ackermann geometry (aligned with ap1_control/config/control.yaml)
+    wheelbase_m: 2.5
+    max_steering_angle_rad: 0.5
+    vehicle_length_m: 3.0
+    vehicle_width_m: 1.4
+    rear_overhang_m: 0.5
+    num_footprint_circles: 3
+    # Speed & kinematic envelope (0-3 m/s golf kart)
+    max_speed_mps: 3.0
+    tier2_max_speed_mps: 2.0
+    max_accel_mps2: 1.0
+    max_decel_mps2: 1.5
+    max_accel_hard_mps2: 2.0
+    max_decel_hard_mps2: 3.0
+    safe_stop_decel_mps2: 2.0
+    max_lateral_accel_mps2: 1.5
+    max_lateral_accel_hard_mps2: 2.0
+    max_jerk_mps3: 2.5
+    # Spline, profiling & clearance
+    spline_sample_spacing_m: 0.25
+    trajectory_dt_s: 0.1
+    trajectory_horizon_s: 3.0
+    tier1_max_hold_s: 0.3
+    boundary_margin_m: 0.15
+    obstacle_inflation_m: 0.25
+    obstacle_follow_margin_m: 1.5
+    stop_line_margin_m: 0.5
+    stop_line_dwell_s: 1.5
+    non_collidable_object_classes:
+      - "sign.stop"
+      - "sign.animal_crossing"
+      - "sign.other"
+    latency_budget_ms: 10.0

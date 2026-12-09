@@ -12,6 +12,10 @@ find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(ap1_msgs REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_ros REQUIRED)
+find_package(vision_msgs REQUIRED)
+find_package(diagnostic_msgs REQUIRED)
 find_package(tinyxml2_vendor REQUIRED)
 find_package(TinyXML2 REQUIRED)
 find_package(lanelet2_core REQUIRED)
@@ -77,6 +81,46 @@ target_link_libraries(global_router_node
   ap1_planning_routing
 )
 
+add_library(ap1_planning_trajectory
+  src/trajectory/trajectory_config.cpp
+  src/trajectory/geometry_2d.cpp
+  src/trajectory/path_smoother.cpp
+  src/trajectory/velocity_profiler.cpp
+  src/trajectory/trajectory_validator.cpp
+  src/trajectory/fallback_supervisor.cpp
+)
+target_include_directories(ap1_planning_trajectory PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
+)
+target_compile_features(ap1_planning_trajectory PUBLIC cxx_std_17)
+target_link_libraries(ap1_planning_trajectory PUBLIC
+  ap1_planning_map
+  ap1_planning_routing
+)
+
+add_executable(trajectory_node
+  src/trajectory/trajectory_node.cpp
+  src/trajectory/trajectory_main.cpp
+)
+target_include_directories(trajectory_node PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
+)
+target_compile_features(trajectory_node PUBLIC cxx_std_17)
+ament_target_dependencies(trajectory_node
+  rclcpp
+  geometry_msgs
+  ap1_msgs
+  tf2
+  tf2_ros
+  vision_msgs
+  diagnostic_msgs
+)
+target_link_libraries(trajectory_node
+  ap1_planning_trajectory
+)
+
 add_executable(planner_node
   src/behaviours.cpp
   src/event_generator.cpp
@@ -108,6 +152,7 @@ target_link_libraries(planner_node
 install(TARGETS
   ap1_planning_map
   ap1_planning_routing
+  ap1_planning_trajectory
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION bin
@@ -120,6 +165,7 @@ install(DIRECTORY include/
 install(TARGETS
   planner_node
   global_router_node
+  trajectory_node
   DESTINATION lib/${PROJECT_NAME}
 )
 
@@ -203,6 +249,51 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_global_router_node ap1_planning_routing)
   target_compile_definitions(test_global_router_node PRIVATE
+    TEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures"
+  )
+
+  ament_add_gtest(test_path_smoother test/test_path_smoother.cpp)
+  target_link_libraries(test_path_smoother ap1_planning_trajectory)
+
+  ament_add_gtest(test_velocity_profiler test/test_velocity_profiler.cpp)
+  target_link_libraries(test_velocity_profiler ap1_planning_trajectory)
+  target_compile_definitions(test_velocity_profiler PRIVATE
+    TEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures"
+  )
+
+  ament_add_gtest(test_trajectory_validator test/test_trajectory_validator.cpp)
+  target_link_libraries(test_trajectory_validator ap1_planning_trajectory)
+  target_compile_definitions(test_trajectory_validator PRIVATE
+    TEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures"
+  )
+
+  ament_add_gtest(test_fallback_supervisor test/test_fallback_supervisor.cpp)
+  target_link_libraries(test_fallback_supervisor ap1_planning_trajectory)
+  target_compile_definitions(test_fallback_supervisor PRIVATE
+    TEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures"
+  )
+
+  ament_add_gtest(test_trajectory_adversarial test/test_trajectory_adversarial.cpp)
+  target_link_libraries(test_trajectory_adversarial ap1_planning_trajectory)
+  target_compile_definitions(test_trajectory_adversarial PRIVATE
+    TEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures"
+  )
+
+  ament_add_gtest(test_trajectory_node
+    test/test_trajectory_node.cpp
+    src/trajectory/trajectory_node.cpp
+  )
+  ament_target_dependencies(test_trajectory_node
+    rclcpp
+    geometry_msgs
+    ap1_msgs
+    tf2
+    tf2_ros
+    vision_msgs
+    diagnostic_msgs
+  )
+  target_link_libraries(test_trajectory_node ap1_planning_trajectory)
+  target_compile_definitions(test_trajectory_node PRIVATE
     TEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures"
   )
 
