@@ -1,22 +1,3 @@
-ap1_planning:
-  ros__parameters:
-    DEBUG: true
-    topics:
-      lanes:         /ap1/mapping/lanes
-      odometer:      /ap1/mapping/odometer
-      entities:      /ap1/mapping/entities
-      speed:         /ap1/actuation/speed
-      state:         /ap1/planning/state
-      target_path:   /ap1/planning/target_path
-      speed_profile: /ap1/planning/speed_profile
-      target_speed:  /ap1/control/target_speed
-    # Ordered rules in the form "<from> <event> <to>".
-    transitions:
-      - "Driving SignDetected Stopping"
-      - "Stopping HasStopped Stopped"
-      - "Stopped StopTimeElapsed DrivingThrough"
-      - "DrivingThrough DriveThruDistanceCovered Driving"
-
 global_router_node:
   ros__parameters:
     map_bundle_dir: ""
@@ -64,7 +45,7 @@ plant2_node:
     # Proposer backend: "onnx" (requires model_path) or "mock" (CPU/CI without weights).
     proposer_mode: "onnx"
     model_path: "/opt/ap1/models/plant2.onnx"
-    model_sha256: ""
+    model_sha256: "ed4b7c3112004d9f11111ee2b45cd35817144646427bea22c7835d51b0826376"
     # Execution provider: "auto" (prefers CUDA, logs warning on CPU fallback),
     # "cuda" (on-vehicle strict GPU enforcement; fails fast without CUDA), or "cpu".
     execution_provider: "auto"

@@ -254,7 +254,9 @@ node and see its logs there:
 ros2 run ap1_control control_node --ros-args --params-file /ws/src/control/config/control.yaml
 
 # In planning-dev
-ros2 run ap1_planning planner_node --ros-args --params-file /ws/src/planning/config/planner.yaml
+ros2 launch ap1_planning planning.launch.py \
+  map_bundle_dir:=/ws/src/planning/test/fixtures/test_routing_map_bundle \
+  proposer_mode:=mock
 ```
 
 Press Ctrl+C to stop the foreground node. From the host, use
@@ -429,10 +431,10 @@ module, `docker/`, or `src/msgs/`:
   and runs the deploy tests in each. The runners have no GPU, so the GPU
   image's inference runs on CPU there; CI only checks that its onnxruntime has
   CUDA support.
-- `.github/workflows/control-images.yml` builds the control image and checks
-  that `control_node` starts with its installed config and stays up.
-- `.github/workflows/planning-images.yml` builds the planning images and checks
-  that `planner_node` starts with its installed parameter file and stays up.
+- `.github/workflows/control-images.yml` builds the control image, runs `ap1_control`
+  unit tests, and checks that `control_node` starts with its installed config and stays up.
+- `.github/workflows/planning-images.yml` builds the planning images, runs `ap1_planning`
+  and `simulation/tests` unit tests, and checks that `planning.launch.py` starts and stays up.
 
 On `main` they push module images to `ghcr.io/we-autopilot/ap1/<module>`
 with a per-commit tag alongside the regular tag. They also run on pushes to `development`, without pushing

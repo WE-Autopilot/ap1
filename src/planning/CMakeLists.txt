@@ -121,34 +121,6 @@ target_link_libraries(trajectory_node
   ap1_planning_trajectory
 )
 
-add_executable(planner_node
-  src/behaviours.cpp
-  src/event_generator.cpp
-  src/frames.cpp
-  src/fsm.cpp
-  src/main.cpp
-  src/math_utils.cpp
-  src/planner_node.cpp
-  src/waypoint_utils.cpp
-  src/util/osm_parser.cpp
-)
-
-target_include_directories(planner_node PUBLIC
-  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/util>
-  $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
-target_compile_features(planner_node PUBLIC cxx_std_17)  # Require C99 and C++17
-ament_target_dependencies(
-  planner_node
-  rclcpp
-  std_msgs
-  geometry_msgs
-  ap1_msgs
-)
-target_link_libraries(planner_node
-  tinyxml2::tinyxml2
-)
-
 install(TARGETS
   ap1_planning_map
   ap1_planning_routing
@@ -163,7 +135,6 @@ install(DIRECTORY include/
 )
 
 install(TARGETS
-  planner_node
   global_router_node
   trajectory_node
   DESTINATION lib/${PROJECT_NAME}

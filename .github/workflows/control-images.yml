@@ -55,6 +55,19 @@ jobs:
           targets: control
           load: true
 
+      - name: Test the control package
+        run: |
+          docker run --rm --entrypoint bash --workdir /tmp \
+            -v "$PWD/src/msgs:/ci-src/msgs:ro" \
+            -v "$PWD/src/control:/ci-src/control:ro" \
+            "$IMAGE:cpu" -c '
+              set -eo pipefail
+              source "/opt/ros/$ROS_DISTRO/setup.bash"
+              colcon build --base-paths /ci-src --packages-select ap1_msgs ap1_control
+              source install/setup.bash
+              colcon test --base-paths /ci-src --packages-select ap1_msgs ap1_control
+              colcon test-result --verbose'
+
       # Check that the node stays up for 10 seconds with its installed ROS parameters.
       # timeout returns 124 if the node was still running at the deadline.
       - name: Smoke test

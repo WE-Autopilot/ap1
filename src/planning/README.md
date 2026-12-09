@@ -53,7 +53,7 @@ ros2 run ap1_planning plant2_node --ros-args \
 | `map_bundle_dir` | `""` (required) | Lanelet2 map bundle directory |
 | `proposer_mode` | `"onnx"` | `"onnx"` (fails fast if model invalid) or `"mock"` |
 | `model_path` | `"/opt/ap1/models/plant2.onnx"` | Path to exported opset-17 `.onnx` weights |
-| `model_sha256` | `""` | Optional SHA-256 hex digest verified at startup |
+| `model_sha256` | `ed4b7c31...` (`v1.0.0`) | SHA-256 hex digest verified at startup in `"onnx"` mode (set `""` to disable) |
 | `execution_provider` | `"auto"` | `"cuda"` (strict GPU), `"cpu"`, or `"auto"` (prefers CUDA, warns on fallback) |
 | `warmup_runs` | `2` | Startup warmup passes (`N = 0` and `N = 1` objects) |
 | `mock_speed_mps` | `2.0` | Constant speed (`[0.0, 3.0]` m/s) used in `"mock"` mode |
@@ -104,6 +104,9 @@ proposal = proposer.propose(inputs)              # CandidatePathProposal (ROS ba
 ```bash
 # Full CI suite (no weights required; uses fixtures/plant2_dummy.onnx)
 colcon test --packages-select ap1_planning
+
+# Headless end-to-end PnC smoke test (after building ap1_bringup, ap1_planning, ap1_control)
+./scripts/software_smoke_test.sh
 
 # Real-weight numerical parity gate (< 1e-4)
 AP1_PLANT2_ONNX=/opt/ap1/models/plant2.onnx \
