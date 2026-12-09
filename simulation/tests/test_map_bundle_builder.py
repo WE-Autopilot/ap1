@@ -40,13 +40,19 @@ def test_build_synthetic_town01_bundle_and_verify(tmp_path: Path) -> None:
     assert "stop_b" in result.passenger_stops
 
 
-def test_checked_in_carla_town01_bundle_is_valid() -> None:
+def test_local_carla_town01_bundle_is_valid() -> None:
     bundle_dir = (
         Path(__file__).resolve().parents[1] / "maps" / "carla_town01_v0.1"
     )
-    assert bundle_dir.is_dir(), f"Missing checked-in map bundle: {bundle_dir}"
+    if not (bundle_dir / "map.osm").is_file():
+        pytest.skip(
+            "simulation/maps/carla_town01_v0.1/map.osm is not tracked in git. "
+            "Generate it against a running CARLA server with "
+            "`python3 simulation/tools/build_carla_map_bundle.py`, or download "
+            "the pre-generated map.osm from Notion if you don't have CARLA access."
+        )
     result = builder.verify_bundle(bundle_dir)
-    assert result.ok, f"Checked-in bundle verification failed: {result.errors}"
+    assert result.ok, f"Local Town01 bundle verification failed: {result.errors}"
 
     root = ET.parse(bundle_dir / "map.osm").getroot()
     stop_names = set()

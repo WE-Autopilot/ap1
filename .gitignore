@@ -2,11 +2,13 @@
 src/external/
 
 # Mapping & Sensor Data (Section 5.3)
-*.bag          # Legacy ROS 1 bags or loose bag files
-*.db3          # ROS 2 rosbag2 dataset files
-*.pcd          # 3D geometric voxel maps (50MB)
-*.osm          # Lanelet2 semantic XML maps[cite: 2]
-waypoints.csv  # Simplified semantic coordinate lists[cite: 2]
+# Legacy ROS 1 bags, rosbag2 datasets, 3D voxel maps, Lanelet2 XML maps, and semantic CSVs
+*.bag
+*.db3
+*.pcd
+*.osm
+waypoints.csv
+!src/planning/test/fixtures/**/*.osm
 
 # build artifacts
 build/

@@ -67,6 +67,15 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+# 0. Verify Town01 map.osm is present (not tracked in git)
+if [[ ! -f "$MAP_BUNDLE/map.osm" ]]; then
+    echo "ERROR: Missing $MAP_BUNDLE/map.osm." >&2
+    echo "Generate it against a running CARLA server with:" >&2
+    echo "  python3 simulation/tools/build_carla_map_bundle.py" >&2
+    echo "Or, if you don't have CARLA access, download map.osm from Notion and place it in $MAP_BUNDLE/." >&2
+    exit 1
+fi
+
 # 1. Fetch pinned ONNX model if needed
 MODEL_PATH="$REPO_ROOT/src/planning/models/plant2.onnx"
 if [[ "$MODE" == "onnx" ]]; then
