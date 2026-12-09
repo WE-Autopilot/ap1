@@ -7,9 +7,12 @@
 #
 # Settings, read from your shell or .env (defaults in brackets):
 #   AP1_REGISTRY    image registry prefix          [ghcr.io/we-autopilot/ap1]
-#   AP1_TAG_SUFFIX  appended to the deploy image tag: empty for local builds,
-#                   -<git sha> to pin an exact CI-built image  [empty]
-#   ROS_AUTOMATIC_DISCOVERY_RANGE                  [LOCALHOST]
+#   AP1_TAG_SUFFIX        appended to the deploy image tag: empty for local builds,
+#                         -<git sha> to pin an exact CI-built image  [empty]
+#   ROS_AUTOMATIC_DISCOVERY_RANGE                        [LOCALHOST]
+#   AP1_CONTROL_PROFILE   control YAML profile (kart|carla) [kart]
+#   AP1_MAP_BUNDLE_DIR    Lanelet2 map bundle path       [/opt/ap1/maps/default]
+#   AP1_PROPOSER_MODE     PlanT2 proposer mode           [mock on CPU, onnx on GPU]
 
 name: ap1
 
@@ -58,7 +61,7 @@ services:
     restart: unless-stopped
     command: >
       ros2 run ap1_control control_node
-      --ros-args --params-file /opt/ap1/share/ap1_control/config/control.yaml
+      --ros-args --params-file /opt/ap1/share/ap1_control/config/control_${AP1_CONTROL_PROFILE:-kart}.yaml
 
   #################### PLANNING ####################
   planning-cpu: &planning
@@ -70,14 +73,21 @@ services:
       - "${AP1_PLANNING_MODELS_DIR:-../src/planning/models}:/opt/ap1/models:ro"
       - "${AP1_PLANNING_MAPS_DIR:-../src/planning/maps}:/opt/ap1/maps:ro"
     command: >
-      ros2 run ap1_planning planner_node
-      --ros-args --params-file /opt/ap1/share/ap1_planning/config/planner.yaml
+      ros2 launch ap1_planning planning.launch.py
+      map_bundle_dir:=${AP1_MAP_BUNDLE_DIR:-/opt/ap1/maps/default}
+      proposer_mode:=${AP1_PROPOSER_MODE:-mock}
+      execution_provider:=cpu
 
   planning-gpu:
     <<: *planning
     profiles: [planning-gpu]
     image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/planning:gpu${AP1_TAG_SUFFIX:-}
     gpus: all
+    command: >
+      ros2 launch ap1_planning planning.launch.py
+      map_bundle_dir:=${AP1_MAP_BUNDLE_DIR:-/opt/ap1/maps/default}
+      proposer_mode:=${AP1_PROPOSER_MODE:-onnx}
+      execution_provider:=cuda
 
   #################### ALL MODULES ####################
   # Every module from one image (all-deploy in docker-bake.hcl), one container
@@ -99,6 +109,6 @@ services:
 
   all-planning:
     extends:
-      service: planning-cpu
+      service: planning-gpu
     profiles: !override [all-deploy]
     image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/all:gpu${AP1_TAG_SUFFIX:-}

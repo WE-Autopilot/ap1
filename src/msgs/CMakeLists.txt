@@ -25,6 +25,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
     "msg/CandidatePath.msg"
     "msg/TrajectoryPoint.msg"
     "msg/Trajectory.msg"
+    "msg/ControlCommand.msg"
     "srv/CreateStoredPoint.srv"
     "srv/DeleteStoredPoint.srv"
     "srv/LookupStoredPoint.srv"

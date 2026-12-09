@@ -134,3 +134,21 @@ trajectory_node:
       - "sign.animal_crossing"
       - "sign.other"
     latency_budget_ms: 10.0
+
+planning_viz_node:
+  ros__parameters:
+    map_bundle_dir: ""
+    timer_rate_hz: 10.0
+    stale_timeout_s: 1.0
+    wheelbase_m: 2.5
+    max_speed_mps: 3.0
+    map_frame: "map"
+    topics:
+      global_route:         /ap1/planning/route
+      candidate_path:       /ap1/planning/candidate_path
+      trajectory:           /ap1/planning/trajectory
+      diagnostics:          /ap1/planning/diagnostics
+      localization_objects: /ap1/localization/objects
+      control_command:      /ap1/control/command
+      map_markers:          /ap1/planning/map_markers
+      markers:              /ap1/planning/markers

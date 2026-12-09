@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <ap1_msgs/msg/candidate_path.hpp>
+#include <ap1_msgs/msg/control_command.hpp>
 #include <ap1_msgs/msg/global_route.hpp>
 #include <ap1_msgs/msg/trajectory.hpp>
 #include <ap1_msgs/msg/trajectory_point.hpp>
@@ -92,6 +93,25 @@ TEST(PlanningInterfaces, Trajectory)
     end.time_from_start.nanosec = 500000000;
     trajectory.points = {start, end};
     expect_wire_round_trip(trajectory);
+}
+
+TEST(PlanningInterfaces, ControlCommand)
+{
+    ap1_msgs::msg::ControlCommand cmd;
+    EXPECT_EQ(cmd.mode, cmd.DISENGAGED);
+    EXPECT_EQ(cmd.DISENGAGED, 0);
+    EXPECT_EQ(cmd.DRIVE, 1);
+    EXPECT_EQ(cmd.HOLD_STOP, 2);
+    EXPECT_EQ(cmd.ESTOP, 3);
+    cmd.header.frame_id = "base_link";
+    cmd.header.stamp.sec = 42;
+    cmd.header.stamp.nanosec = 500000000;
+    cmd.steering_angle = 0.25F;
+    cmd.steering_angle_velocity = -0.15F;
+    cmd.speed = 2.5F;
+    cmd.acceleration = 0.8F;
+    cmd.mode = cmd.DRIVE;
+    expect_wire_round_trip(cmd);
 }
 
 }

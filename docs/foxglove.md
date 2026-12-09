@@ -69,25 +69,20 @@ Follow the [AP1 native setup](../SETUP.md) on Ubuntu (including Ubuntu on WSL 2)
 and launch your subsystem. Use a second terminal in the same ROS environment
 for the bridge.
 
-## 2. Install and launch Foxglove Bridge
+## 2. Launch Foxglove Bridge
 
-For **Docker**, run these commands from the repo root in the same terminal where
-you set `service`. The package is installed as root, and the bridge runs as the
-container's regular user.
+For **Docker**, `ros-jazzy-foxglove-bridge` is already pre-installed in the AP1
+Docker images (`docker/base.Dockerfile`). Open a shell in your running service
+from the repo root (in the same terminal where you set `service`) and source the
+AP1 ROS environment:
 
 ```bash
-docker compose exec --user root "$service" bash -c 'apt-get update && apt-get install -y ros-jazzy-foxglove-bridge'
 docker compose exec "$service" bash
-```
-
-Inside the container shell, source the AP1 ROS environment.
-
-```bash
 source /usr/local/share/ap1/ap1_env.sh
 ```
 
-For **native ROS 2**, run these commands from the root of your built AP1
-workspace on Ubuntu.
+For **native ROS 2** on Ubuntu, install the bridge package once if it is not
+already present, then source ROS 2 and your built AP1 workspace:
 
 ```bash
 sudo apt update
@@ -111,8 +106,7 @@ and discovery configuration that lets them see each other. See
 [AP1 ROS networking](../docker/README.md#networking-and-users).
 
 Leave the terminal running once the bridge reports that it is listening on
-port `8765`. For Docker, repeat the package install if Compose recreates the
-bridge container. See [Foxglove's ROS 2 setup guide](https://docs.foxglove.dev/docs/getting-started/frameworks/ros2).
+port `8765`. See [Foxglove's ROS 2 setup guide](https://docs.foxglove.dev/docs/getting-started/frameworks/ros2).
 
 ## 3. Open the Topic Graph
 
@@ -131,3 +125,36 @@ persist when reopening the saved layout in the tested setup.
 To end the session, press **Ctrl+C** in the bridge terminal. If using Docker,
 exit the container shell and run `docker compose stop "$service"` from the same
 host shell if you also want to stop the service.
+
+## 4. Planning & Control (PnC) Visualization
+
+The repository ships a ready-to-import Foxglove layout for the Planning &
+Control stack at [`docs/foxglove_pnc_layout.json`](foxglove_pnc_layout.json).
+
+### Import the PnC layout
+
+1. Connect Foxglove Desktop to `ws://127.0.0.1:8765`.
+2. Open the **Layouts** menu in the top-right toolbar and choose
+   **Import from file...**.
+3. Select `docs/foxglove_pnc_layout.json` from your local checkout.
+
+The layout opens with:
+
+- **3D scene** (`map` fixed frame, TF enabled) displaying static Lanelet2 map
+  geometry and live planning/control overlays.
+- **Image** showing the PlanT2 bird's-eye-view (BEV) debug render.
+- **Plot** comparing ego speed (`/ap1/actuation/speed.value`) against commanded
+  target speed, acceleration, and steering angle.
+- **Tabbed Inspector** with Raw Messages views for planning diagnostics, control
+  diagnostics, and control commands, plus the **Topic Graph**.
+
+### PnC visualization & diagnostic topics
+
+| Topic | Type | Frame / Rate | Contents |
+| :--- | :--- | :--- | :--- |
+| `/ap1/planning/map_markers` | `visualization_msgs/MarkerArray` | `map` (`TransientLocal`) | Static Lanelet2 lane boundaries, stop lines, and passenger stops published once by `planning_viz_node`. |
+| `/ap1/planning/markers` | `visualization_msgs/MarkerArray` | Native (`map`, `odom`, `base_link`), 10 Hz | Dynamic global route, PlanT2 candidate path & waypoints, speed-colored `odom` trajectory, localized objects, and steering arc preview (published only when subscribed). |
+| `/ap1/planning/debug_bev` | `sensor_msgs/Image` | — | PlanT2 BEV raster debug visualization. |
+| `/ap1/planning/diagnostics` | `diagnostic_msgs/DiagnosticArray` | — | Trajectory planner status, active fallback tier, and latency/freshness diagnostics. |
+| `/ap1/control/diagnostics` | `diagnostic_msgs/DiagnosticArray` | — | Controller mode (`DISENGAGED`/`DRIVE`/`HOLD_STOP`/`ESTOP`), cross-track error, speed error, and fault status. |
+| `/ap1/control/command` | `ap1_msgs/ControlCommand` | `base_link`, 50 Hz | Atomic steering angle (`rad`), steering rate (`rad/s`), target speed (`m/s`), target acceleration (`m/s²`), and safety `mode`. |

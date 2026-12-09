@@ -1,37 +1,108 @@
-import os
+"""Launch the AP1 Planning and Control (PnC) backend."""
+
 from launch import LaunchDescription
-from launch.actions import TimerAction
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
-from ament_index_python.packages import get_package_share_directory
+from launch_ros.parameter_descriptions import ParameterValue
+from launch_ros.substitutions import FindPackageShare
 
-'''
-Run this file initially with ros2 launch ap1_bringup pnc_backend.launch.py 
-
-it will get planning and control up and running
-'''
 
 def generate_launch_description():
-    control = Node(
+    """Generate launch description for the AP1 PnC backend."""
+    default_planner_params = PathJoinSubstitution([
+        FindPackageShare('ap1_planning'),
+        'config',
+        'planner.yaml',
+    ])
+
+    declare_args = [
+        DeclareLaunchArgument(
+            'map_bundle_dir',
+            default_value='',
+            description='Path to the AP1 Lanelet2 map bundle directory.',
+        ),
+        DeclareLaunchArgument(
+            'proposer_mode',
+            default_value='onnx',
+            description='PlanT2 proposer mode: onnx or mock.',
+        ),
+        DeclareLaunchArgument(
+            'model_path',
+            default_value='/opt/ap1/models/plant2.onnx',
+            description='Path to the PlanT2 ONNX model file.',
+        ),
+        DeclareLaunchArgument(
+            'execution_provider',
+            default_value='auto',
+            description='ONNX Runtime execution provider: auto, cuda, or cpu.',
+        ),
+        DeclareLaunchArgument(
+            'vehicle_profile',
+            default_value='kart',
+            description='Control vehicle profile: kart or carla.',
+        ),
+        DeclareLaunchArgument(
+            'use_sim_time',
+            default_value='false',
+            description='Use simulation (/clock) time if true.',
+        ),
+        DeclareLaunchArgument(
+            'enable_viz',
+            default_value='true',
+            description='Launch planning_viz_node for Foxglove 3D markers.',
+        ),
+        DeclareLaunchArgument(
+            'planner_params_file',
+            default_value=default_planner_params,
+            description='Path to the ap1_planning parameter YAML file.',
+        ),
+    ]
+
+    planning_launch = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            PathJoinSubstitution([
+                FindPackageShare('ap1_planning'),
+                'launch',
+                'planning.launch.py',
+            ])
+        ),
+        launch_arguments={
+            'params_file': LaunchConfiguration('planner_params_file'),
+            'map_bundle_dir': LaunchConfiguration('map_bundle_dir'),
+            'proposer_mode': LaunchConfiguration('proposer_mode'),
+            'model_path': LaunchConfiguration('model_path'),
+            'execution_provider': LaunchConfiguration('execution_provider'),
+            'use_sim_time': LaunchConfiguration('use_sim_time'),
+            'enable_viz': LaunchConfiguration('enable_viz'),
+        }.items(),
+    )
+
+    control_params_file = PathJoinSubstitution([
+        FindPackageShare('ap1_control'),
+        'config',
+        ['control_', LaunchConfiguration('vehicle_profile'), '.yaml'],
+    ])
+
+    control_node = Node(
         package='ap1_control',
         executable='control_node',
         name='ap1_control',
         output='screen',
         parameters=[
-            os.path.join(get_package_share_directory('ap1_control'), 'config', 'control.yaml'),
-        ],
-    )
-
-    planner = Node(
-        package='ap1_planning',
-        executable='planner_node',
-        name='ap1_planning',
-        output='screen',
-        parameters=[
-            os.path.join(get_package_share_directory('ap1_planning'), 'config', 'planner.yaml'),
+            control_params_file,
+            {
+                'use_sim_time': ParameterValue(
+                    LaunchConfiguration('use_sim_time'),
+                    value_type=bool,
+                ),
+            },
         ],
     )
 
     return LaunchDescription([
-        control,
-        TimerAction(period=2.0, actions=[planner]),
+        *declare_args,
+        planning_launch,
+        control_node,
     ])

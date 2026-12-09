@@ -171,11 +171,12 @@ install(TARGETS
 
 install(PROGRAMS
   scripts/plant2_node
+  scripts/planning_viz_node
   DESTINATION lib/${PROJECT_NAME}
 )
 
-# copy the config dir over as well
-install(DIRECTORY config
+# copy the config and launch dirs over as well
+install(DIRECTORY config launch
   DESTINATION share/${PROJECT_NAME}
 )
 
@@ -309,6 +310,7 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_plant2_adapter test/test_plant2_adapter.py)
   ament_add_pytest_test(test_plant2_proposer test/test_plant2_proposer.py)
   ament_add_pytest_test(test_plant2_node test/test_plant2_node.py)
+  ament_add_pytest_test(test_planning_viz test/test_planning_viz.py)
 endif()
 
 ament_package()
