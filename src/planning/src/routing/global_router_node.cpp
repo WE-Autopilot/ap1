@@ -118,7 +118,7 @@ GlobalRouterNode::GlobalRouterNode(const rclcpp::NodeOptions& options)
 
     const auto period = std::chrono::duration_cast<std::chrono::nanoseconds>(
         std::chrono::duration<double>(1.0 / timer_rate_hz));
-    timer_ = this->create_wall_timer(period, [this]() { onTimer(); });
+    timer_ = rclcpp::create_timer(this, this->get_clock(), period, [this]() { onTimer(); });
 
     RCLCPP_INFO(
         this->get_logger(),

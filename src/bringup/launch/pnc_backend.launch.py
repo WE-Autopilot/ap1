@@ -70,6 +70,7 @@ def generate_launch_description():
         ),
         launch_arguments={
             'params_file': LaunchConfiguration('planner_params_file'),
+            'vehicle_profile': LaunchConfiguration('vehicle_profile'),
             'map_bundle_dir': LaunchConfiguration('map_bundle_dir'),
             'proposer_mode': LaunchConfiguration('proposer_mode'),
             'model_path': LaunchConfiguration('model_path'),

@@ -1,0 +1,15 @@
+# CARLA sedan vehicle-geometry overlay layered on top of planner.yaml
+# when launching with vehicle_profile:=carla (aligned with control_carla.yaml).
+
+trajectory_node:
+  ros__parameters:
+    wheelbase_m: 2.85
+    max_steering_angle_rad: 1.05
+    vehicle_length_m: 4.70
+    vehicle_width_m: 1.85
+    rear_overhang_m: 0.90
+    num_footprint_circles: 4
+
+planning_viz_node:
+  ros__parameters:
+    wheelbase_m: 2.85

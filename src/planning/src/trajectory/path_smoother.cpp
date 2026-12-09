@@ -261,18 +261,38 @@ SmoothedPath PathSmoother::smooth(
         return makeStationary(ego_odom);
     }
 
-    // 5. Prepend ego_odom (if first remaining point is >= 1e-3 m away) and check
-    //    initial heading alignment.
+    // 5. Prepend ego_odom (if first remaining point is >= 1e-3 m away).
+    //    When ego has a lateral tracking offset from the candidate path (e.g.
+    //    mid-turn or during off-route rejoin), skip leading knots that are too
+    //    close longitudinally to bridge without an artificial G1 curvature spike.
+    std::size_t rejoin_idx = 0;
+    while (rejoin_idx + 2 < dedup.size())
+    {
+        const double dx = dedup[rejoin_idx].x - ego_odom.x;
+        const double dy = dedup[rejoin_idx].y - ego_odom.y;
+        const double fwd = dx * hx + dy * hy;
+        const double lat = std::abs(-dx * hy + dy * hx);
+        const double min_rejoin_fwd = std::min(3.0, std::max(1.0, 5.0 * lat));
+        if (lat > 0.08 && fwd < min_rejoin_fwd)
+        {
+            ++rejoin_idx;
+        }
+        else
+        {
+            break;
+        }
+    }
+
     std::vector<Point2D> knots;
-    knots.reserve(dedup.size() + 1);
-    if (distance2D(ego_pt, dedup.front()) >= kEgoPrependThresholdM)
+    knots.reserve(dedup.size() - rejoin_idx + 1);
+    if (distance2D(ego_pt, dedup[rejoin_idx]) >= kEgoPrependThresholdM)
     {
         knots.push_back(ego_pt);
-        knots.insert(knots.end(), dedup.begin(), dedup.end());
+        knots.insert(knots.end(), dedup.begin() + static_cast<std::ptrdiff_t>(rejoin_idx), dedup.end());
     }
     else
     {
-        knots = dedup;
+        knots.assign(dedup.begin() + static_cast<std::ptrdiff_t>(rejoin_idx), dedup.end());
         knots.front() = ego_pt;
     }
 

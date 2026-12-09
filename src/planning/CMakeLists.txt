@@ -186,6 +186,7 @@ if(BUILD_TESTING)
   # disable linting for now bc uncrustify style checks conflict with my clang configs
   # use the clang-format file to format your code
   find_package(ament_cmake_gtest REQUIRED)
+  find_package(rosgraph_msgs REQUIRED)
 
   ament_add_gtest(test_osm_parser
     test/test_osm_parser.cpp
@@ -246,6 +247,7 @@ if(BUILD_TESTING)
   ament_target_dependencies(test_global_router_node
     rclcpp
     geometry_msgs
+    rosgraph_msgs
     ap1_msgs
   )
   target_link_libraries(test_global_router_node ap1_planning_routing)

@@ -5,6 +5,7 @@
 #include <ap1_msgs/msg/vehicle_command.hpp>
 #include <geometry_msgs/msg/pose_with_covariance_stamped.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <rosgraph_msgs/msg/clock.hpp>
 
 #include <chrono>
 #include <cmath>
@@ -355,4 +356,111 @@ TEST_F(GlobalRouterNodeTest, NdtCovarianceDegradationAndStalePoseInvalidateRoute
         1000ms));
     EXPECT_EQ(router_node_->currentState(), MissionState::Stopping);
     EXPECT_TRUE(received_routes_.back().centerline.empty());
+}
+
+TEST_F(GlobalRouterNodeTest, UseSimTimeTimerAdvancesOnClockMessages)
+{
+    const std::string bundle_dir = (fs::path(TEST_FIXTURE_DIR) / "test_map_bundle").string();
+
+    rclcpp::NodeOptions sim_options;
+    sim_options.parameter_overrides({
+        rclcpp::Parameter("use_sim_time", true),
+        rclcpp::Parameter("map_bundle_dir", bundle_dir),
+        rclcpp::Parameter("timer_rate_hz", 10.0),
+        rclcpp::Parameter("pose_timeout_s", 0.25),
+        rclcpp::Parameter("speed_timeout_s", 0.25),
+        rclcpp::Parameter("topics.localization_pose", "/sim_test/localization/pose"),
+        rclcpp::Parameter("topics.vehicle_command", "/sim_test/planning/vehicle_command"),
+        rclcpp::Parameter("topics.speed", "/sim_test/actuation/speed"),
+        rclcpp::Parameter("topics.global_route", "/sim_test/planning/route"),
+    });
+
+    auto sim_router = std::make_shared<GlobalRouterNode>(sim_options);
+    auto sim_harness = std::make_shared<rclcpp::Node>("global_router_sim_time_harness");
+
+    auto clock_pub =
+        sim_harness->create_publisher<rosgraph_msgs::msg::Clock>("/clock", rclcpp::QoS(10));
+    auto sim_pose_pub = sim_harness->create_publisher<geometry_msgs::msg::PoseWithCovarianceStamped>(
+        "/sim_test/localization/pose", rclcpp::SensorDataQoS());
+    auto sim_cmd_pub = sim_harness->create_publisher<ap1_msgs::msg::VehicleCommand>(
+        "/sim_test/planning/vehicle_command", rclcpp::QoS(10).reliable());
+
+    std::vector<ap1_msgs::msg::GlobalRoute> sim_routes;
+    auto sim_route_sub = sim_harness->create_subscription<ap1_msgs::msg::GlobalRoute>(
+        "/sim_test/planning/route",
+        rclcpp::QoS(1).reliable().transient_local(),
+        [&sim_routes](const ap1_msgs::msg::GlobalRoute::SharedPtr msg)
+        { sim_routes.push_back(*msg); });
+
+    rclcpp::executors::SingleThreadedExecutor sim_exec;
+    sim_exec.add_node(sim_router);
+    sim_exec.add_node(sim_harness);
+
+    auto publish_clock = [&](int32_t sec, uint32_t nanosec)
+    {
+        rosgraph_msgs::msg::Clock clk;
+        clk.clock.sec = sec;
+        clk.clock.nanosec = nanosec;
+        clock_pub->publish(clk);
+    };
+
+    auto spin_sim_until = [&](const std::function<bool()>& pred, std::chrono::milliseconds timeout)
+    {
+        const auto deadline = std::chrono::steady_clock::now() + timeout;
+        while (std::chrono::steady_clock::now() < deadline)
+        {
+            sim_exec.spin_some(10ms);
+            if (pred())
+            {
+                return true;
+            }
+            std::this_thread::sleep_for(5ms);
+        }
+        sim_exec.spin_some(10ms);
+        return pred();
+    };
+
+    // Wait for initial invalidated route and prime /clock at t = 10.0s.
+    ASSERT_TRUE(spin_sim_until([&sim_routes]() { return !sim_routes.empty(); }, 1000ms));
+    publish_clock(10, 0);
+    ASSERT_TRUE(spin_sim_until(
+        [&sim_router]() { return sim_router->now().nanoseconds() >= 10'000'000'000LL; }, 1000ms));
+
+    const rclcpp::Time t0(10, 0, RCL_ROS_TIME);
+    const std::size_t count_before_drive = sim_routes.size();
+    sim_pose_pub->publish(makePoseMsg(t0, 5.0, -1.75, 0.0));
+    spin_sim_until([]() { return false; }, 50ms);
+    sim_cmd_pub->publish(
+        makeCommandMsg(t0, ap1_msgs::msg::VehicleCommand::DRIVE_TO_GOAL, 40.0, -1.75));
+    ASSERT_TRUE(spin_sim_until(
+        [&sim_routes, count_before_drive]() { return sim_routes.size() > count_before_drive; },
+        1000ms));
+    EXPECT_EQ(sim_router->currentState(), MissionState::Driving);
+    EXPECT_FALSE(sim_routes.back().centerline.empty());
+
+    // Pause /clock for > pose_timeout_s (0.25s) in wall time: timer must NOT expire on wall time.
+    const std::size_t count_while_paused = sim_routes.size();
+    spin_sim_until([]() { return false; }, 350ms);
+    EXPECT_EQ(sim_router->currentState(), MissionState::Driving);
+    EXPECT_EQ(sim_routes.size(), count_while_paused);
+
+    // Advance /clock past pose_timeout_s: ROS-clock timer fires and invalidates the stale route.
+    for (int step = 1; step <= 6; ++step)
+    {
+        publish_clock(10, static_cast<uint32_t>(step * 100'000'000));
+        if (spin_sim_until(
+                [&sim_routes, count_while_paused]()
+                { return sim_routes.size() > count_while_paused; },
+                150ms))
+        {
+            break;
+        }
+    }
+
+    EXPECT_GT(sim_routes.size(), count_while_paused);
+    EXPECT_EQ(sim_router->currentState(), MissionState::Stopping);
+    EXPECT_TRUE(sim_routes.back().centerline.empty());
+
+    sim_exec.remove_node(sim_harness);
+    sim_exec.remove_node(sim_router);
 }

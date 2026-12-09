@@ -22,6 +22,13 @@ LongitudinalCommand LongitudinalController::compute(
     double a_ff_mps2,
     double dt_s)
 {
+    // Clear leftover negative braking integrator on standstill launch so a
+    // stop-line or HOLD_STOP dwell never stalls re-acceleration.
+    if (v_meas_mps <= config_.stop_speed_threshold_mps && a_ff_mps2 > 0.05 && integral_error_ < 0.0)
+    {
+        integral_error_ = 0.0;
+    }
+
     const double speed_error = v_ref_mps - v_meas_mps;
     const double a_raw = config_.kff_accel * a_ff_mps2 + config_.kp_speed * speed_error +
                          config_.ki_speed * integral_error_;

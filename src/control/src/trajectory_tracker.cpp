@@ -205,7 +205,11 @@ ControlStepResult TrajectoryTracker::step(const ControlTickInput& input)
     result.diagnostics.feedforward_accel_mps2 = sample.a_ff_mps2;
 
     // 5. Mode transition logic for valid inputs.
-    const bool ref_stopped = sample.v_ref_mps <= config_.stop_speed_threshold_mps;
+    // A standstill launch ramp starts at v_ref ~= 0 with positive a_ff; treat
+    // the reference as stopped only when it is not commanding launch acceleration.
+    const bool ref_launching = sample.a_ff_mps2 > 0.05;
+    const bool ref_stopped =
+        (sample.v_ref_mps <= config_.stop_speed_threshold_mps) && !ref_launching;
     const bool meas_stopped = v_meas <= config_.stop_speed_threshold_mps;
 
     if (mode_ == ControlMode::Disengaged)

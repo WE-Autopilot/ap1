@@ -21,12 +21,23 @@ def _as_bool(value: str) -> bool:
 
 def _launch_setup(context, *args, **kwargs):
     params_file = LaunchConfiguration("params_file").perform(context)
+    vehicle_profile = LaunchConfiguration("vehicle_profile").perform(context).strip().lower()
     map_bundle_dir = LaunchConfiguration("map_bundle_dir").perform(context).strip()
     proposer_mode = LaunchConfiguration("proposer_mode").perform(context)
     model_path = LaunchConfiguration("model_path").perform(context)
     execution_provider = LaunchConfiguration("execution_provider").perform(context)
     use_sim_time = _as_bool(LaunchConfiguration("use_sim_time").perform(context))
     enable_viz = _as_bool(LaunchConfiguration("enable_viz").perform(context))
+
+    overlay_files = []
+    if vehicle_profile == "carla":
+        overlay_files.append(
+            os.path.join(
+                get_package_share_directory("ap1_planning"),
+                "config",
+                "planner_carla.yaml",
+            )
+        )
 
     common_overrides = {"use_sim_time": use_sim_time}
     if map_bundle_dir:
@@ -59,7 +70,7 @@ def _launch_setup(context, *args, **kwargs):
             executable="trajectory_node",
             name="trajectory_node",
             output="screen",
-            parameters=[params_file, common_overrides],
+            parameters=[params_file, *overlay_files, common_overrides],
         ),
     ]
 
@@ -70,7 +81,7 @@ def _launch_setup(context, *args, **kwargs):
                 executable="planning_viz_node",
                 name="planning_viz_node",
                 output="screen",
-                parameters=[params_file, common_overrides],
+                parameters=[params_file, *overlay_files, common_overrides],
             )
         )
 
@@ -90,6 +101,11 @@ def generate_launch_description() -> LaunchDescription:
                 "params_file",
                 default_value=default_params_file,
                 description="Path to the AP1 planning YAML parameter file.",
+            ),
+            DeclareLaunchArgument(
+                "vehicle_profile",
+                default_value="kart",
+                description="Vehicle geometry profile ('kart' or 'carla').",
             ),
             DeclareLaunchArgument(
                 "map_bundle_dir",
