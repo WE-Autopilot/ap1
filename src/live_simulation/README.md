@@ -68,10 +68,10 @@ and replace `[est]` with the measurement source.
    # Attach to an existing `hero` vehicle in CARLA:
    docker compose up live-simulation
 
-   # Or spawn a Tesla Model 3 ego on autopilot for solo perception testing:
+   # Or spawn a Tesla Model 3 ego on autopilot with optional NPC traffic:
    docker compose run --rm live-simulation \
      ros2 launch ap1_live_simulation live_simulation.launch.py \
-     spawn_ego:=true autopilot:=true
+     spawn_ego:=true autopilot:=true npc_vehicles:=15 npc_walkers:=15
    ```
 4. **Point perception nodes at the ICD front camera topics** (until perception defaults switch from legacy RealSense topics):
    ```bash

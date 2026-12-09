@@ -18,6 +18,11 @@
     autopilot: false
     traffic_manager_port: 8000
 
+    # Optional NPC traffic for perception testing (0 = disabled; cleaned up on Ctrl+C)
+    npc_vehicles: 0
+    npc_walkers: 0
+    traffic_seed: 0
+
     # Sensor toggles
     enable_camera: true
     enable_lidar: true

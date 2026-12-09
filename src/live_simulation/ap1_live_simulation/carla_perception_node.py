@@ -7,6 +7,7 @@ ROS 2 DDS. Does not own vehicle actuation (P&C) or offline mapping bags (M&L).
 """
 import os
 from pathlib import Path
+import random
 import threading
 
 from ament_index_python.packages import get_package_share_directory
@@ -107,6 +108,9 @@ class CarlaPerceptionNode(Node):
         self._spawn_idx = int(self._param('spawn_point_index', 0, 'Map spawn point index'))
         self._autopilot = bool(self._param('autopilot', False, 'Enable CARLA Traffic Manager autopilot'))
         self._tm_port = int(self._param('traffic_manager_port', 8000, 'CARLA Traffic Manager port'))
+        self._npc_vehicles_n = int(self._param('npc_vehicles', 0, 'Optional NPC vehicles to spawn on autopilot'))
+        self._npc_walkers_n = int(self._param('npc_walkers', 0, 'Optional NPC pedestrians to spawn'))
+        self._traffic_seed = int(self._param('traffic_seed', 0, 'RNG seed for optional NPC traffic'))
 
         enable_camera = bool(self._param('enable_camera', True, 'Attach and publish front RGB camera'))
         enable_lidar = bool(self._param('enable_lidar', True, 'Attach and publish roof LiDAR'))
@@ -174,13 +178,21 @@ class CarlaPerceptionNode(Node):
         self._spawned_ego = False
         self._ego = self._find_or_spawn_ego()
         self._sensors = []
+        self._npc_vehicles = []
+        self._npc_walkers = []
+        self._walker_controllers = []
         if self._camera_cfg is not None:
             self._attach_camera(self._camera_cfg)
         if self._lidar_cfg is not None:
             self._attach_lidar(self._lidar_cfg)
-        if self._autopilot:
+        tm = None
+        if self._autopilot or self._npc_vehicles_n > 0:
             tm = self._client.get_trafficmanager(self._tm_port)
+            tm.set_random_device_seed(self._traffic_seed)
+        if self._autopilot and tm is not None:
             self._ego.set_autopilot(True, tm.get_port())
+        if self._npc_vehicles_n > 0 or self._npc_walkers_n > 0:
+            self._spawn_traffic(tm)
 
         self._tf_broadcaster = StaticTransformBroadcaster(self)
         self._publish_static_transforms()
@@ -210,6 +222,67 @@ class CarlaPerceptionNode(Node):
         self._spawned_ego = True
         self.get_logger().info(f'Spawned ego "{self._role_name}" ({self._vehicle_bp}, id={ego.id})')
         return ego
+
+    def _spawn_traffic(self, tm) -> None:
+        """Spawn optional NPC vehicles and walking pedestrians (cleaned up on exit)."""
+        rng = random.Random(self._traffic_seed)
+
+        if self._npc_vehicles_n > 0 and tm is not None:
+            bps = [
+                bp for bp in self._bp_lib.filter('vehicle.*')
+                if not bp.has_attribute('number_of_wheels')
+                or int(bp.get_attribute('number_of_wheels')) == 4
+            ]
+            spawns = list(self._world.get_map().get_spawn_points())
+            rng.shuffle(spawns)
+            for tf in spawns:
+                if len(self._npc_vehicles) >= self._npc_vehicles_n:
+                    break
+                bp = rng.choice(bps)
+                if bp.has_attribute('role_name'):
+                    bp.set_attribute('role_name', 'autopilot')
+                if bp.has_attribute('color'):
+                    bp.set_attribute('color', rng.choice(bp.get_attribute('color').recommended_values))
+                actor = self._world.try_spawn_actor(bp, tf)
+                if actor is not None:
+                    actor.set_autopilot(True, tm.get_port())
+                    self._npc_vehicles.append(actor)
+
+        if self._npc_walkers_n > 0:
+            walker_bps = list(self._bp_lib.filter('walker.pedestrian.*'))
+            ctrl_bp = self._bp_lib.find('controller.ai.walker')
+            for _ in range(self._npc_walkers_n * 3):
+                if len(self._npc_walkers) >= self._npc_walkers_n:
+                    break
+                loc = self._world.get_random_location_from_navigation()
+                if loc is None:
+                    continue
+                bp = rng.choice(walker_bps)
+                if bp.has_attribute('is_invincible'):
+                    bp.set_attribute('is_invincible', 'false')
+                walker = self._world.try_spawn_actor(bp, self._carla.Transform(loc))
+                if walker is None:
+                    continue
+                self._npc_walkers.append(walker)
+                ctrl = self._world.try_spawn_actor(ctrl_bp, self._carla.Transform(), attach_to=walker)
+                if ctrl is not None:
+                    self._walker_controllers.append(ctrl)
+            # Let CARLA register spawned walkers before starting AI controllers.
+            if self._walker_controllers:
+                self._world.wait_for_tick()
+                for ctrl in self._walker_controllers:
+                    try:
+                        ctrl.start()
+                        dest = self._world.get_random_location_from_navigation()
+                        if dest is not None:
+                            ctrl.go_to_location(dest)
+                        ctrl.set_max_speed(rng.uniform(1.1, 1.8))
+                    except Exception:
+                        pass
+
+        self.get_logger().info(
+            f'Spawned NPC traffic: {len(self._npc_vehicles)} vehicles, {len(self._npc_walkers)} walkers'
+        )
 
     def _attach_camera(self, cfg: CameraConfig) -> None:
         bp = self._bp_lib.find('sensor.camera.rgb')
@@ -336,7 +409,7 @@ class CarlaPerceptionNode(Node):
         )
 
     def cleanup_carla(self) -> None:
-        """Stop and destroy spawned CARLA sensors (and ego if we spawned it)."""
+        """Stop and destroy spawned CARLA sensors, optional NPC traffic, and ego."""
         try:
             self._client.set_timeout(3.0)
         except Exception:
@@ -346,7 +419,17 @@ class CarlaPerceptionNode(Node):
                 sensor.stop()
             except Exception:
                 pass
-        actor_ids = [s.id for s in self._sensors]
+        for ctrl in self._walker_controllers:
+            try:
+                ctrl.stop()
+            except Exception:
+                pass
+        actor_ids = (
+            [s.id for s in self._sensors]
+            + [c.id for c in self._walker_controllers]
+            + [w.id for w in self._npc_walkers]
+            + [v.id for v in self._npc_vehicles]
+        )
         if self._spawned_ego:
             actor_ids.append(self._ego.id)
         if actor_ids:
