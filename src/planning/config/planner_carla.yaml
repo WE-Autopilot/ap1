@@ -9,6 +9,7 @@ trajectory_node:
     vehicle_width_m: 1.85
     rear_overhang_m: 0.90
     num_footprint_circles: 4
+    boundary_margin_m: 0.05
 
 planning_viz_node:
   ros__parameters:

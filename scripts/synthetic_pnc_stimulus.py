@@ -185,6 +185,23 @@ class SyntheticPncSmokeNode(Node):
     def _on_slow_timer(self) -> None:
         now = self.get_clock().now().to_msg()
 
+        # Publish TF with the exact same stamp as pose so TF2 exact-stamp
+        # lookups in plant2_node never hit a sub-millisecond future extrapolation.
+        tf_map_odom = TransformStamped()
+        tf_map_odom.header.stamp = now
+        tf_map_odom.header.frame_id = "map"
+        tf_map_odom.child_frame_id = "odom"
+        tf_map_odom.transform.rotation.w = 1.0
+
+        tf_odom_base = TransformStamped()
+        tf_odom_base.header.stamp = now
+        tf_odom_base.header.frame_id = "odom"
+        tf_odom_base.child_frame_id = "base_link"
+        tf_odom_base.transform.translation.x = self._args.start_x
+        tf_odom_base.transform.translation.y = self._args.start_y
+        tf_odom_base.transform.rotation.w = 1.0
+        self._tf_broadcaster.sendTransform([tf_map_odom, tf_odom_base])
+
         pose = PoseWithCovarianceStamped()
         pose.header.stamp = now
         pose.header.frame_id = "map"

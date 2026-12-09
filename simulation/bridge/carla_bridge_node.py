@@ -258,12 +258,28 @@ def run_bridge(args: argparse.Namespace) -> int:
 
     sim_time_ref = [0.0]
     collision_queue: queue.Queue[dict[str, Any]] = queue.Queue()
+    sim_cmd_queue: queue.Queue[dict[str, Any]] = queue.Queue()
 
     def on_control_command(msg: ControlCommand) -> None:
         cmd_input = unpack_control_command(msg)
         safety_gate.update_command(cmd_input, sim_time_ref[0])
 
     def on_fault_trigger(msg: String) -> None:
+        try:
+            payload = json.loads(msg.data)
+        except json.JSONDecodeError as exc:
+            node.get_logger().warn(f"Ignoring invalid fault_trigger JSON: {exc}")
+            return
+        if isinstance(payload, dict) and payload.get("type") in (
+            "reset_ego",
+            "spawn_obstacle",
+            "clear_obstacles",
+        ):
+            sim_cmd_queue.put(payload)
+            node.get_logger().info(
+                f"Sim command queued at t={sim_time_ref[0]:.3f}s: {payload.get('type')}"
+            )
+            return
         try:
             fault_type = fault_injector.trigger_from_json(msg.data, sim_time_ref[0])
             node.get_logger().info(
@@ -394,6 +410,7 @@ def run_bridge(args: argparse.Namespace) -> int:
         t0_sim_s: float | None = None
         was_braking = True
         last_v_fwd = 0.0
+        scenario_actors: list[tuple[Any, float]] = []  # (carla.Actor, destroy_at_sim_s)
 
         while rclpy.ok():
             # Drain all pending ROS callbacks without blocking the sim loop.
@@ -401,6 +418,69 @@ def run_bridge(args: argparse.Namespace) -> int:
                 rclpy.spin_once(node, timeout_sec=0.0)
 
             sim_s = sim_time_ref[0]
+
+            # Destroy expired scenario-spawned obstacles.
+            remaining_scenario_actors: list[tuple[Any, float]] = []
+            for sc_actor, destroy_at in scenario_actors:
+                if sim_s >= destroy_at:
+                    try:
+                        sc_actor.destroy()
+                    except RuntimeError:
+                        pass
+                else:
+                    remaining_scenario_actors.append((sc_actor, destroy_at))
+            scenario_actors = remaining_scenario_actors
+
+            # Process queued sim commands (reset_ego, spawn_obstacle, clear_obstacles).
+            while not sim_cmd_queue.empty():
+                sc_cmd = sim_cmd_queue.get_nowait()
+                sc_type = sc_cmd.get("type")
+                if sc_type in ("reset_ego", "clear_obstacles"):
+                    for sc_actor, _ in scenario_actors:
+                        try:
+                            sc_actor.destroy()
+                        except RuntimeError:
+                            pass
+                    scenario_actors = []
+                if sc_type == "reset_ego":
+                    fault_injector.clear()
+                    safety_gate.reset()
+                    ego.apply_control(
+                        carla.VehicleControl(throttle=0.0, steer=0.0, brake=1.0, hand_brake=True)
+                    )
+                    ego.set_target_velocity(carla.Vector3D(0.0, 0.0, 0.0))
+                    ego.set_target_angular_velocity(carla.Vector3D(0.0, 0.0, 0.0))
+                    ego.set_transform(spawn)
+                    was_braking = True
+                    last_v_fwd = 0.0
+                    while not collision_queue.empty():
+                        collision_queue.get_nowait()
+                    node.get_logger().info(f"Reset ego to spawn_point at t={sim_s:.3f}s")
+                elif sc_type == "spawn_obstacle":
+                    bp_name = str(sc_cmd.get("blueprint", "walker.pedestrian.0001"))
+                    offset_m = float(sc_cmd.get("offset_ahead_m", 12.0))
+                    clear_after = float(sc_cmd.get("clear_after_s", 5.0))
+                    cur_tf = ego.get_transform()
+                    yaw_rad = math.radians(cur_tf.rotation.yaw)
+                    obs_loc = carla.Location(
+                        x=cur_tf.location.x + offset_m * math.cos(yaw_rad),
+                        y=cur_tf.location.y + offset_m * math.sin(yaw_rad),
+                        z=cur_tf.location.z + 0.5,
+                    )
+                    obs_tf = carla.Transform(obs_loc, cur_tf.rotation)
+                    try:
+                        obs_bp = bp_lib.find(bp_name)
+                        if obs_bp.has_attribute("is_invincible"):
+                            obs_bp.set_attribute("is_invincible", "false")
+                        obs_actor = world.try_spawn_actor(obs_bp, obs_tf)
+                        if obs_actor is not None:
+                            scenario_actors.append((obs_actor, sim_s + clear_after))
+                            node.get_logger().info(
+                                f"Spawned obstacle {bp_name} ({offset_m:.1f}m ahead, "
+                                f"clear in {clear_after:.1f}s) at t={sim_s:.3f}s"
+                            )
+                    except (IndexError, RuntimeError) as exc:
+                        node.get_logger().warn(f"Failed to spawn obstacle {bp_name}: {exc}")
 
             # Handle one-shot off-route push fault before advancing physics.
             push_offset = fault_injector.consume_off_route_push(sim_s)
@@ -445,30 +525,47 @@ def run_bridge(args: argparse.Namespace) -> int:
             else:
                 action = safety_gate.evaluate(sim_s)
                 if isinstance(action, AckermannAction):
-                    if was_braking:
+                    # Crisp braking when decelerating strongly or approaching the 3.0 m/s cap
+                    overspeed = last_v_fwd > (cfg.max_speed_mps - 0.20)
+                    strong_decel = action.acceleration <= -0.8 and last_v_fwd > action.speed + 0.25
+                    if overspeed or strong_decel:
+                        err_v = max(0.0, last_v_fwd - (cfg.max_speed_mps - 0.20))
+                        brake_frac = min(1.0, max(0.35, -action.acceleration / 3.5, err_v * 1.2))
+                        steer_norm = max(-1.0, min(1.0, action.steer / max(cfg.delta_max_rad, 0.1)))
                         ego.apply_control(
                             carla.VehicleControl(
-                                throttle=0.0, steer=0.0, brake=0.0, hand_brake=False
+                                throttle=0.0,
+                                steer=steer_norm,
+                                brake=brake_frac,
+                                hand_brake=False,
                             )
                         )
                         was_braking = False
-                    # Preview target speed from positive launch accel so CARLA's
-                    # Ackermann PID overcomes standstill friction cleanly.
-                    effective_speed = action.speed
-                    if action.acceleration > 0.05 and effective_speed < 0.3:
-                        effective_speed = min(
-                            cfg.max_speed_mps,
-                            max(effective_speed, last_v_fwd + action.acceleration * 0.35),
+                    else:
+                        if was_braking:
+                            ego.apply_control(
+                                carla.VehicleControl(
+                                    throttle=0.0, steer=0.0, brake=0.0, hand_brake=False
+                                )
+                            )
+                            was_braking = False
+                        # Preview target speed from positive launch accel so CARLA's
+                        # Ackermann PID overcomes standstill friction cleanly.
+                        effective_speed = action.speed
+                        if action.acceleration > 0.05 and effective_speed < 0.3:
+                            effective_speed = min(
+                                cfg.max_speed_mps,
+                                max(effective_speed, last_v_fwd + action.acceleration * 0.35),
+                            )
+                        ego.apply_ackermann_control(
+                            carla.VehicleAckermannControl(
+                                steer=action.steer,
+                                steer_speed=action.steer_speed,
+                                speed=effective_speed,
+                                acceleration=abs(action.acceleration),
+                                jerk=action.jerk,
+                            )
                         )
-                    ego.apply_ackermann_control(
-                        carla.VehicleAckermannControl(
-                            steer=action.steer,
-                            steer_speed=action.steer_speed,
-                            speed=effective_speed,
-                            acceleration=abs(action.acceleration),
-                            jerk=action.jerk,
-                        )
-                    )
                 elif isinstance(action, EmergencyBrakeAction):
                     was_braking = True
                     ego.apply_control(

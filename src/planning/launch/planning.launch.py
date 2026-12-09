@@ -49,6 +49,9 @@ def _launch_setup(context, *args, **kwargs):
         "model_path": model_path,
         "execution_provider": execution_provider,
     }
+    candidate_path_pub_topic = LaunchConfiguration("candidate_path_pub_topic").perform(context).strip()
+    if candidate_path_pub_topic:
+        plant2_overrides["topics.candidate_path"] = candidate_path_pub_topic
 
     nodes = [
         Node(
@@ -136,6 +139,11 @@ def generate_launch_description() -> LaunchDescription:
                 "enable_viz",
                 default_value="true",
                 description="Launch planning_viz_node for Foxglove 3D markers.",
+            ),
+            DeclareLaunchArgument(
+                "candidate_path_pub_topic",
+                default_value="",
+                description="Optional override for plant2_node candidate_path output topic (e.g. for S5 fault relay).",
             ),
             OpaqueFunction(function=_launch_setup),
         ]

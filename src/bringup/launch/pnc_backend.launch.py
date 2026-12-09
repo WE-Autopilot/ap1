@@ -58,6 +58,11 @@ def generate_launch_description():
             default_value=default_planner_params,
             description='Path to the ap1_planning parameter YAML file.',
         ),
+        DeclareLaunchArgument(
+            'candidate_path_pub_topic',
+            default_value='',
+            description='Optional override for plant2_node candidate_path output topic.',
+        ),
     ]
 
     planning_launch = IncludeLaunchDescription(
@@ -77,6 +82,7 @@ def generate_launch_description():
             'execution_provider': LaunchConfiguration('execution_provider'),
             'use_sim_time': LaunchConfiguration('use_sim_time'),
             'enable_viz': LaunchConfiguration('enable_viz'),
+            'candidate_path_pub_topic': LaunchConfiguration('candidate_path_pub_topic'),
         }.items(),
     )
 

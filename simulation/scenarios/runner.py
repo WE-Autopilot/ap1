@@ -247,8 +247,11 @@ def run_live_scenario(
 
     samples: List[TelemetrySample] = []
     fired_faults: set[int] = set()
+    spawned_actors: set[int] = set()
     stop_sent_t: Optional[float] = None
+    rev_at_stop: int = 0
     resume_sent = False
+    last_resume_retry_s = 0.0
     ndt_active = False
     off_route_pushed = False
     cand_fault_end: Optional[float] = None
@@ -267,10 +270,9 @@ def run_live_scenario(
                 and state["plan_alive"]
                 and state["ctrl_alive"]
                 and cmd_pub.get_subscription_count() > 0
+                and fault_pub.get_subscription_count() > 0
             ):
                 break
-
-        start_sim_s = node.get_clock().now().nanoseconds * 1e-9
 
         def send_drive() -> None:
             msg = VehicleCommand()
@@ -288,6 +290,30 @@ def run_live_scenario(
             msg.command = VehicleCommand.STOP
             cmd_pub.publish(msg)
 
+        # Reset ego to start_stop and clear previous scenario state
+        start_x, start_y = stops.get(spec.start_stop, (0.0, 0.0))
+        send_stop()
+        fault_pub.publish(String(data=json.dumps({"type": "reset_ego"})))
+        reset_t0 = node.get_clock().now().nanoseconds * 1e-9
+        last_reset_pub = time.monotonic()
+        reset_deadline = time.monotonic() + 15.0
+        while rclpy.ok() and time.monotonic() < reset_deadline:
+            rclpy.spin_once(node, timeout_sec=0.02)
+            now_s = node.get_clock().now().nanoseconds * 1e-9
+            p = state["pose"]
+            at_start = (
+                p is not None
+                and math.hypot(p.pose.pose.position.x - start_x, p.pose.pose.position.y - start_y) < 2.0
+            )
+            if not at_start and (time.monotonic() - last_reset_pub) >= 1.0:
+                send_stop()
+                fault_pub.publish(String(data=json.dumps({"type": "reset_ego"})))
+                last_reset_pub = time.monotonic()
+            if at_start and (now_s - reset_t0) >= 1.5 and float(state["speed_mps"]) <= 0.05:
+                break
+        state["collisions"] = 0
+        state["route_rev"] = 0
+        start_sim_s = node.get_clock().now().nanoseconds * 1e-9
         send_drive()
         last_drive_retry_s = start_sim_s
 
@@ -323,6 +349,20 @@ def run_live_scenario(
                     relay.set_fault_mode(None)
                 cand_fault_end = None
 
+            # Spawn scheduled scenario obstacles (e.g. S2 pedestrian)
+            for idx, actor_cfg in enumerate(spec.spawn_actors):
+                if idx in spawned_actors:
+                    continue
+                if traveled_m >= float(actor_cfg.get("trigger_s_m", 20.0)):
+                    payload = {
+                        "type": "spawn_obstacle",
+                        "blueprint": actor_cfg.get("blueprint", "walker.pedestrian.0001"),
+                        "offset_ahead_m": float(actor_cfg.get("offset_ahead_m", 12.0)),
+                        "clear_after_s": float(actor_cfg.get("clear_after_s", 6.0)),
+                    }
+                    fault_pub.publish(String(data=json.dumps(payload)))
+                    spawned_actors.add(idx)
+
             # Trigger scheduled faults
             for idx, f in enumerate(spec.fault_schedule):
                 if idx in fired_faults:
@@ -331,6 +371,7 @@ def run_live_scenario(
                 if ftype == "vehicle_stop" and v >= float(f.get("trigger_speed_mps", 1.8)):
                     send_stop()
                     stop_sent_t = sim_s
+                    rev_at_stop = int(state["route_rev"])
                     fired_faults.add(idx)
                 elif ftype == "ndt_jump" and traveled_m >= float(f.get("trigger_s_m", 25.0)):
                     fault_pub.publish(String(data=json.dumps(f)))
@@ -346,12 +387,17 @@ def run_live_scenario(
                     cand_fault_end = sim_s + float(f.get("duration_s", 2.0))
                     fired_faults.add(idx)
 
-            # S3 resume after hold_s
-            if stop_sent_t is not None and not resume_sent:
+            # S3 resume after hold_s (retry every 0.5 s until new route is published)
+            if stop_sent_t is not None:
                 hold_s = float(spec.fault_schedule[0].get("hold_s", 3.0))
-                if (sim_s - stop_sent_t) >= hold_s and v <= spec.thresholds.stop_speed_threshold_mps:
+                if not resume_sent:
+                    if (sim_s - stop_sent_t) >= hold_s and v <= spec.thresholds.stop_speed_threshold_mps:
+                        send_drive()
+                        resume_sent = True
+                        last_resume_retry_s = sim_s
+                elif int(state["route_rev"]) <= rev_at_stop and (sim_s - last_resume_retry_s) >= 0.5:
                     send_drive()
-                    resume_sent = True
+                    last_resume_retry_s = sim_s
 
             # Record telemetry once mission route is active (skip pre-mission IDLE ticks)
             if int(state["route_rev"]) == 0:

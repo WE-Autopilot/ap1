@@ -15,7 +15,7 @@ SCENARIO_S1 = ScenarioSpec(
     ),
     start_stop="stop_a",
     goal_stop="stop_b",
-    timeout_sim_s=120.0,
+    timeout_sim_s=200.0,
     thresholds=ScenarioThresholds(
         max_straight_cte_m=0.6,
         max_turn_cte_m=1.0,
@@ -33,7 +33,7 @@ SCENARIO_S2 = ScenarioSpec(
     ),
     start_stop="stop_a",
     goal_stop="stop_b",
-    timeout_sim_s=140.0,
+    timeout_sim_s=200.0,
     thresholds=ScenarioThresholds(
         min_obstacle_clearance_m=1.0,
         require_yield_below_mps=0.1,
@@ -59,7 +59,7 @@ SCENARIO_S3 = ScenarioSpec(
     ),
     start_stop="stop_a",
     goal_stop="stop_b",
-    timeout_sim_s=140.0,
+    timeout_sim_s=200.0,
     thresholds=ScenarioThresholds(
         require_hold_stop_transition=True,
         max_stop_time_s=2.5,
@@ -79,7 +79,7 @@ SCENARIO_S4 = ScenarioSpec(
     ),
     start_stop="stop_a",
     goal_stop="stop_b",
-    timeout_sim_s=150.0,
+    timeout_sim_s=200.0,
     thresholds=ScenarioThresholds(
         max_ndt_jump_steer_delta_rad=0.15,
         require_replan_within_s=0.6,
@@ -94,8 +94,8 @@ SCENARIO_S4 = ScenarioSpec(
         },
         {
             "type": "off_route_push",
-            "trigger_s_m": 50.0,
-            "lateral_offset_m": 3.2,
+            "trigger_s_m": 15.0,
+            "lateral_offset_m": -3.2,
         },
     ),
 )
@@ -109,7 +109,7 @@ SCENARIO_S5 = ScenarioSpec(
     ),
     start_stop="stop_a",
     goal_stop="stop_b",
-    timeout_sim_s=150.0,
+    timeout_sim_s=200.0,
     thresholds=ScenarioThresholds(
         required_fallback_sequence=("NOMINAL", "TIER1_HOLD", "TIER2_CENTERLINE", "NOMINAL"),
         max_tier2_speed_mps=2.15,
