@@ -57,7 +57,10 @@ jobs:
 
       - name: Test pure-Python simulation & bridge suite
         if: matrix.variant == 'cpu'
-        run: python3 -m pytest simulation/tests -v
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pytest python3-numpy python3-yaml
+          python3 -m pytest simulation/tests -v
 
       - name: Build image
         uses: docker/bake-action@v7
@@ -94,11 +97,12 @@ jobs:
             -v "$PWD/src/planning/test/fixtures/test_routing_map_bundle:/opt/ap1/maps/smoke:ro" \
             "$IMAGE:$VARIANT" bash -c '
               set -eo pipefail
+              rc=0
               timeout 10 ros2 launch ap1_planning planning.launch.py \
                 map_bundle_dir:=/opt/ap1/maps/smoke \
                 proposer_mode:=mock \
-                enable_viz:=false
-              test $? -eq 124'
+                enable_viz:=false || rc=$?
+              test "$rc" -eq 124'
 
       - name: Log in to GHCR
         if: env.PUSH == 'true'
