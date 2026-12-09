@@ -87,6 +87,31 @@ and replace `[est]` with the measurement source.
      -p image_topic:=/sensing/camera/front/image_raw
    ```
 
+## Foxglove Web Visualization (No Desktop App Needed)
+
+`ros-jazzy-foxglove-bridge` is installed in `docker/base.Dockerfile` (matching
+M&L commit `fcbb1e0`), so every container can expose the ROS 2 graph on
+`ws://127.0.0.1:8765` over host networking.
+
+1. Start the bridge inside your running dev container (after `colcon build` so
+   `ap1_msgs` is available):
+   ```bash
+   ros2 launch foxglove_bridge foxglove_bridge_launch.xml
+   ```
+2. Open [https://app.foxglove.dev](https://app.foxglove.dev) in Chrome/Firefox
+   → **Open connection → Foxglove WebSocket** → `ws://127.0.0.1:8765`.
+   *(If connecting to a remote car IP, forward the port via
+   `ssh -L 8765:localhost:8765 <car>` so the browser still connects to `localhost`.)*
+3. Import [foxglove/perception_live.json](foxglove/perception_live.json)
+   (**Layouts → Import from file**). It includes:
+   - Front camera (`/sensing/camera/front/image_raw`) with an embedded **User Script**
+     that converts live `/ap1/perception/objects_2d` (`vision_msgs/Detection2DArray`)
+     into `foxglove.ImageAnnotations` in the browser (zero extra ROS nodes), plus
+     support for baked `/ap1/perception/objects_2d_annotations` bags.
+   - Road segmentation (`/ap1/perception/road_seg/class_map`) with a `turbo` colormap (`0..18`).
+   - 3D scene (`base_link`) with `/sensing/lidar/pointcloud`, ground/non-ground clouds,
+     `/tf_static`, camera frustum, and `/ground_truth/markers`.
+
 ## Unit Tests (No CARLA or ROS 2 Required)
 
 ```bash

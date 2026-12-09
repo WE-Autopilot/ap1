@@ -242,3 +242,18 @@ def test_xyzirt_layout_and_sweep_accumulator():
     stamp_empty, empty = pack_carla_lidar_slices([(0.5, np.empty((0, 4), dtype=np.float32))], lidar)
     assert stamp_empty == pytest.approx(0.5)
     assert empty.shape == (0,)
+
+
+def test_foxglove_layout_is_valid_json_with_yolo_user_script():
+    import json
+    layout = json.loads((PKG_ROOT / 'foxglove' / 'perception_live.json').read_text(encoding='utf-8'))
+    assert 'configById' in layout and 'userNodes' in layout and 'layout' in layout
+    cam_panel = layout['configById']['Image!front_cam']['imageMode']
+    assert cam_panel['imageTopic'] == '/sensing/camera/front/image_raw'
+    assert cam_panel['calibrationTopic'] == '/sensing/camera/front/camera_info'
+    assert '/studio_script/objects_2d_annotations' in cam_panel['annotations']
+    assert '/ap1/perception/objects_2d_annotations' in cam_panel['annotations']
+    script = layout['userNodes']['yolo-2d-annotations']['sourceCode']
+    assert '/ap1/perception/objects_2d' in script
+    assert '/studio_script/objects_2d_annotations' in script
+
