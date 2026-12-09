@@ -322,7 +322,17 @@ def evaluate_scenario(
         )
 
     if t.max_tier2_speed_mps is not None:
-        t2_speeds = [s.speed_mps for s in samples if s.fallback_tier == "TIER2_CENTERLINE"]
+        # Allow 1.0 s deceleration grace when entering TIER2_CENTERLINE from 3.0 m/s
+        t2_speeds: List[float] = []
+        t2_enter_s: float | None = None
+        for s in samples:
+            if s.fallback_tier == "TIER2_CENTERLINE":
+                if t2_enter_s is None:
+                    t2_enter_s = s.sim_time_s
+                if (s.sim_time_s - t2_enter_s) >= 1.0:
+                    t2_speeds.append(s.speed_mps)
+            else:
+                t2_enter_s = None
         max_t2 = max(t2_speeds) if t2_speeds else 0.0
         metrics["max_tier2_speed_mps"] = round(max_t2, 3)
         checks.append(

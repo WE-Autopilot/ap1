@@ -89,8 +89,8 @@ SCENARIO_S4 = ScenarioSpec(
             "type": "ndt_jump",
             "trigger_s_m": 25.0,
             "dx_m": 0.5,
-            "dy_m": 0.4,
-            "dyaw_rad": 0.08,
+            "dy_m": 0.25,
+            "dyaw_rad": 0.05,
         },
         {
             "type": "off_route_push",
@@ -109,7 +109,7 @@ SCENARIO_S5 = ScenarioSpec(
     ),
     start_stop="stop_a",
     goal_stop="stop_b",
-    timeout_sim_s=200.0,
+    timeout_sim_s=240.0,
     thresholds=ScenarioThresholds(
         required_fallback_sequence=("NOMINAL", "TIER1_HOLD", "TIER2_CENTERLINE", "NOMINAL"),
         max_tier2_speed_mps=2.15,

@@ -526,11 +526,12 @@ def run_bridge(args: argparse.Namespace) -> int:
                 action = safety_gate.evaluate(sim_s)
                 if isinstance(action, AckermannAction):
                     # Crisp braking when decelerating strongly or approaching the 3.0 m/s cap
-                    overspeed = last_v_fwd > (cfg.max_speed_mps - 0.20)
+                    speed_cap = cfg.max_speed_mps - 0.30
+                    overspeed = last_v_fwd > speed_cap
                     strong_decel = action.acceleration <= -0.8 and last_v_fwd > action.speed + 0.25
                     if overspeed or strong_decel:
-                        err_v = max(0.0, last_v_fwd - (cfg.max_speed_mps - 0.20))
-                        brake_frac = min(1.0, max(0.35, -action.acceleration / 3.5, err_v * 1.2))
+                        err_v = max(0.0, last_v_fwd - speed_cap)
+                        brake_frac = min(1.0, max(0.45, -action.acceleration / 3.5, err_v * 1.5))
                         steer_norm = max(-1.0, min(1.0, action.steer / max(cfg.delta_max_rad, 0.1)))
                         ego.apply_control(
                             carla.VehicleControl(
@@ -551,10 +552,10 @@ def run_bridge(args: argparse.Namespace) -> int:
                             was_braking = False
                         # Preview target speed from positive launch accel so CARLA's
                         # Ackermann PID overcomes standstill friction cleanly.
-                        effective_speed = action.speed
+                        effective_speed = min(action.speed, cfg.max_speed_mps - 0.20)
                         if action.acceleration > 0.05 and effective_speed < 0.3:
                             effective_speed = min(
-                                cfg.max_speed_mps,
+                                cfg.max_speed_mps - 0.20,
                                 max(effective_speed, last_v_fwd + action.acceleration * 0.35),
                             )
                         ego.apply_ackermann_control(

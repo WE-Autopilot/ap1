@@ -10,6 +10,7 @@ trajectory_node:
     rear_overhang_m: 0.90
     num_footprint_circles: 4
     boundary_margin_m: 0.05
+    candidate_timeout_s: 0.75
 
 planning_viz_node:
   ros__parameters:

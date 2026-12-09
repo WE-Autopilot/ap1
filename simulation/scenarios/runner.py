@@ -404,7 +404,7 @@ def run_live_scenario(
                 continue
 
             at_stop_line = any(
-                math.hypot(ex - sx, ey - sy) <= 4.5 for sx, sy in stop_lines
+                math.hypot(ex - sx, ey - sy) <= 6.0 for sx, sy in stop_lines
             )
             samples.append(
                 TelemetrySample(

@@ -272,7 +272,7 @@ SmoothedPath PathSmoother::smooth(
         const double dy = dedup[rejoin_idx].y - ego_odom.y;
         const double fwd = dx * hx + dy * hy;
         const double lat = std::abs(-dx * hy + dy * hx);
-        const double min_rejoin_fwd = std::min(3.0, std::max(1.0, 5.0 * lat));
+        const double min_rejoin_fwd = std::min(8.0, std::max(1.2, 5.0 * lat));
         if (lat > 0.08 && fwd < min_rejoin_fwd)
         {
             ++rejoin_idx;
