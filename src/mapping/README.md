@@ -53,7 +53,7 @@ any folder once the workspace is sourced.
 
 ## Start CARLA
 
-One CARLA instance (0.9.16) is enough; the script loads the map you ask for
+One CARLA instance (1.0) is enough; the script loads the map you ask for
 inside it (the window freezes for up to a minute while it loads).
 
 ```
