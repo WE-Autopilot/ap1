@@ -18,6 +18,7 @@ find_package(pcl_ros REQUIRED)
 find_package(PCL REQUIRED)
 find_package(ap1_msgs REQUIRED)
 find_package(vision_msgs REQUIRED)
+find_package(std_srvs REQUIRED)
 
 add_executable(localization_node
   src/localization_node.cpp
@@ -57,6 +58,11 @@ ament_target_dependencies(dead_reckoning_node
   ap1_msgs
 )
 
+add_executable(ndt_tf_relay src/ndt_tf_relay.cpp)
+ament_target_dependencies(ndt_tf_relay
+  rclcpp geometry_msgs nav_msgs sensor_msgs std_srvs tf2 tf2_ros tf2_geometry_msgs
+)
+
 # Perception objects -> P&C (ICD #2 -> #10)
 add_executable(object_relay_node src/object_relay_node.cpp)
 ament_target_dependencies(object_relay_node
@@ -72,7 +78,7 @@ ament_target_dependencies(fake_perception_objects
   ap1_msgs
 )
 
-install(TARGETS localization_node dead_reckoning_node object_relay_node fake_perception_objects
+install(TARGETS localization_node dead_reckoning_node ndt_tf_relay object_relay_node fake_perception_objects
   DESTINATION lib/${PROJECT_NAME}
 )
 
