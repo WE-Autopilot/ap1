@@ -1,0 +1,21 @@
+# Production config: input is the non-ground cloud from the ground filter (#88), already in base_link.
+/**:
+  ros__parameters:
+    # "voxel_grid" (Autoware voxel_grid_based_euclidean_cluster) or "euclidean" (Autoware euclidean_cluster)
+    method: "voxel_grid"
+
+    # --- Autoware parameters ---
+    tolerance: 0.7                  # [m] max gap between neighbouring points / voxel centroids in one cluster
+    min_cluster_size: 10            # [points] smaller clusters are noise
+    max_cluster_size: 20000         # [points] KITTI HDL-64 gives several thousand points on a nearby car
+    use_height: false               # euclidean only: cluster in 3D instead of on the x/y plane
+    voxel_leaf_size: 0.3            # [m] voxel_grid only: voxel size in x and y
+    min_points_number_per_voxel: 1  # voxel_grid only
+
+    # --- AP1 filters ---
+    min_height: 0.3                 # [m] drop clusters shorter than this (max z - min z)
+    max_range: 50.0                 # [m] horizontal range limit, 0 disables
+    min_z: -1000.0                  # [m] z crop, effectively off: the ground filter already removed the ground
+    max_z: 1000.0
+
+    target_frame: ""                # empty: keep the input frame (base_link from #88)

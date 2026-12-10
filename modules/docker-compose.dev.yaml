@@ -20,6 +20,7 @@ services:
     volumes:
       - ../src/msgs:/ws/src/msgs
       - ../src/perception:/ws/src/perception
+      - ../src/lidar_clustering:/ws/src/lidar_clustering
       # Hide the native-setup pyproject.toml: its [project] table breaks
       # colcon builds (see docker/perception.Dockerfile)
       - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
@@ -39,6 +40,7 @@ services:
     volumes:
       - ../src/msgs:/ws/src/msgs
       - ../src/perception:/ws/src/perception
+      - ../src/lidar_clustering:/ws/src/lidar_clustering
       - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
       - perception-build-gpu:/ws/build
       - perception-install-gpu:/ws/install
@@ -74,6 +76,7 @@ services:
     volumes:
       - ../src/msgs:/ws/src/msgs
       - ../src/perception:/ws/src/perception
+      - ../src/lidar_clustering:/ws/src/lidar_clustering
       - ../src/control:/ws/src/control
       - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
       - all-build-cpu:/ws/build
@@ -91,6 +94,7 @@ services:
     volumes:
       - ../src/msgs:/ws/src/msgs
       - ../src/perception:/ws/src/perception
+      - ../src/lidar_clustering:/ws/src/lidar_clustering
       - ../src/control:/ws/src/control
       - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
       - all-build-gpu:/ws/build

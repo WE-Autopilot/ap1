@@ -1,0 +1,23 @@
+# Dev config until #88 lands: feed the raw KITTI lidar cloud, transform it to base_link,
+# and use a z threshold as a stand-in ground filter.
+#
+# CHECK min_z against your bag: it must sit just above the road surface in base_link.
+#   - If base_link is on the ground plane, the road is near z = 0 and 0.2 works.
+#   - If base_link is somewhere else, check in RViz (Fixed Frame: base_link) where the road lands
+#     and set min_z ~0.2 m above it.
+/**:
+  ros__parameters:
+    method: "voxel_grid"
+    tolerance: 0.7
+    min_cluster_size: 10
+    max_cluster_size: 20000
+    use_height: false
+    voxel_leaf_size: 0.3
+    min_points_number_per_voxel: 1
+
+    min_height: 0.3
+    max_range: 50.0
+    min_z: -0.7                      # stand-in ground filter, see note above
+    max_z: 2.0                      # drop overhanging trees/signs that would merge objects below them
+
+    target_frame: "base_link"       # needs the velodyne -> base_link transform on /tf_static

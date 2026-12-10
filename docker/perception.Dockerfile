@@ -7,6 +7,7 @@ WORKDIR ${AP1_WS}/src
 # ap1_msgs: the message package every module shares
 COPY src/msgs msgs
 COPY src/perception perception
+COPY src/lidar_clustering lidar_clustering
 # The uv files serve the native (non-Docker) setup only. pyproject.toml's
 # [project] table breaks colcon's setup.py introspection, and package.xml is
 # the dependency list here.
