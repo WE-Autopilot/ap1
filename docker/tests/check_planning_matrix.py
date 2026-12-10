@@ -41,8 +41,11 @@ gpu = services["planning-gpu"]
 assert set(cpu["profiles"]) == {"planning", "planning-cpu"}
 assert gpu["profiles"] == ["planning-gpu"]
 assert "gpus" not in cpu and gpu["gpus"]
-assert cpu["command"] == gpu["command"] == services["all-planning"]["command"]
-assert "planner_node" in cpu["command"]
+assert gpu["command"] == services["all-planning"]["command"]
+assert "planning.launch.py" in cpu["command"]
+assert "execution_provider:=cpu" in cpu["command"]
+assert "planning.launch.py" in gpu["command"]
+assert "execution_provider:=cuda" in gpu["command"]
 assert services["all-planning"]["profiles"] == ["all-deploy"]
 assert services["planning-dev"]["profiles"] == ["planning-dev"]
 for name in ("planning-cpu", "planning-gpu", "all-planning", "planning-dev"):

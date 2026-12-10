@@ -1,0 +1,39 @@
+ap1_control:
+  ros__parameters:
+    # Loop & freshness guards
+    control_rate_hz: 50.0
+    trajectory_timeout_s: 0.5
+    speed_timeout_s: 0.35
+    tf_timeout_s: 0.25
+    max_future_skew_s: 0.1
+    horizon_grace_s: 0.1
+
+    # CARLA sedan geometry & physical limits (REP-103)
+    wheelbase_m: 2.85
+    delta_max_rad: 1.05
+    max_steering_rate_rad_s: 1.5
+    max_speed_mps: 3.0
+    a_max_mps2: 2.5
+    d_max_mps2: 4.0
+    hold_stop_decel_mps2: 2.5
+
+    # Adaptive Pure Pursuit lateral controller
+    lookahead_min_m: 1.8
+    lookahead_gain_s: 0.6
+    lookahead_max_m: 5.0
+    min_lookahead_dist_m: 0.25
+
+    # Feedforward + PI longitudinal controller
+    kp_speed: 1.5
+    ki_speed: 0.3
+    kff_accel: 1.0
+    integral_limit_mps: 2.0
+    ff_dt_s: 0.1
+
+    # Stopping & sensor tolerances
+    stop_speed_threshold_mps: 0.05
+    negative_speed_tolerance_mps: 0.1
+
+    # Frames
+    odom_frame: "odom"
+    base_frame: "base_link"

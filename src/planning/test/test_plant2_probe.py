@@ -45,3 +45,32 @@ def test_plant2_onnx_probe():
     expected = scene["reference_outputs"]
     for name, output in zip(expected, session.run(list(expected), inputs)):
         np.testing.assert_allclose(output, expected[name], rtol=0, atol=1e-4)
+
+    # Phase 4 end-to-end OnnxPlanT2Proposer parity check (including CARLA -> ROS base_link flip).
+    from ap1_planning.plant2 import (
+        OnnxPlanT2Proposer,
+        PlanT2ModelInputs,
+        carla_to_ros_xy,
+    )
+
+    proposer = OnnxPlanT2Proposer(
+        model_path,
+        execution_provider="cpu",
+        warmup_runs=1,
+    )
+    model_inputs = PlanT2ModelInputs(
+        ref_stamp_ns=1_000_000_000,
+        bev=inputs["BEV"],
+        x_objs=inputs["x_objs"],
+        idxs=inputs["idxs"],
+        route_original=inputs["route_original"],
+        speed_limit=inputs["speed_limit"],
+    )
+    proposal = proposer.propose(model_inputs)
+    assert proposal.ref_stamp_ns == model_inputs.ref_stamp_ns
+    assert proposal.backend == "onnx:CPUExecutionProvider"
+
+    expected_path_ros = carla_to_ros_xy(np.asarray(expected["path_points"][0], dtype=np.float64))
+    expected_wps_ros = carla_to_ros_xy(np.asarray(expected["waypoints"][0], dtype=np.float64))
+    np.testing.assert_allclose(proposal.spatial_path_base, expected_path_ros, rtol=0, atol=1e-4)
+    np.testing.assert_allclose(proposal.temporal_waypoints_base, expected_wps_ros, rtol=0, atol=1e-4)

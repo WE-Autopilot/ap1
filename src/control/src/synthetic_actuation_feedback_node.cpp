@@ -5,19 +5,17 @@
 #include "ap1_msgs/msg/float_stamped.hpp"
 
 using ap1_msgs::msg::FloatStamped;
-using namespace std::chrono_literals;
 
 class SyntheticActuationFeedbackNode : public rclcpp::Node
 {
   public:
-    SyntheticActuationFeedbackNode()
-        : Node("synthetic_actuation_feedback")
+    explicit SyntheticActuationFeedbackNode(
+        const rclcpp::NodeOptions& options = rclcpp::NodeOptions())
+        : Node("synthetic_actuation_feedback", options)
     {
         speed_mps_ = this->declare_parameter<double>("speed_mps", 1.0);
-        turn_angle_rad_ =
-            this->declare_parameter<double>("turn_angle_rad", 0.0);
-        publish_rate_hz_ =
-            this->declare_parameter<double>("publish_rate_hz", 20.0);
+        turn_angle_rad_ = this->declare_parameter<double>("turn_angle_rad", 0.0);
+        publish_rate_hz_ = this->declare_parameter<double>("publish_rate_hz", 20.0);
 
         if (publish_rate_hz_ <= 0.0)
         {
@@ -27,18 +25,16 @@ class SyntheticActuationFeedbackNode : public rclcpp::Node
             publish_rate_hz_ = 20.0;
         }
 
-        speed_pub_ = this->create_publisher<FloatStamped>(
-            "/ap1/actuation/speed",
-            10);
-        turn_angle_pub_ = this->create_publisher<FloatStamped>(
-            "/ap1/actuation/turn_angle",
-            10);
+        speed_pub_ = this->create_publisher<FloatStamped>("/ap1/actuation/speed", 10);
+        turn_angle_pub_ = this->create_publisher<FloatStamped>("/ap1/actuation/turn_angle", 10);
 
-        timer_ = this->create_wall_timer(
-            std::chrono::duration<double>(1.0 / publish_rate_hz_),
-            std::bind(
-                &SyntheticActuationFeedbackNode::publish_feedback,
-                this));
+        const auto period = std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::duration<double>(1.0 / publish_rate_hz_));
+        timer_ = rclcpp::create_timer(
+            this,
+            this->get_clock(),
+            period,
+            [this]() { publish_feedback(); });
 
         RCLCPP_INFO(
             this->get_logger(),

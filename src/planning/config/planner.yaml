@@ -1,18 +1,135 @@
-ap1_planning:
+global_router_node:
   ros__parameters:
-    DEBUG: true
+    map_bundle_dir: ""
+    timer_rate_hz: 10.0
     topics:
-      lanes:         /ap1/mapping/lanes
-      odometer:      /ap1/mapping/odometer
-      entities:      /ap1/mapping/entities
-      speed:         /ap1/actuation/speed
-      state:         /ap1/planning/state
-      target_path:   /ap1/planning/target_path
-      speed_profile: /ap1/planning/speed_profile
-      target_speed:  /ap1/control/target_speed
-    # Ordered rules in the form "<from> <event> <to>".
-    transitions:
-      - "Driving SignDetected Stopping"
-      - "Stopping HasStopped Stopped"
-      - "Stopped StopTimeElapsed DrivingThrough"
-      - "DrivingThrough DriveThruDistanceCovered Driving"
+      localization_pose: /ap1/localization/pose
+      vehicle_command:   /ap1/planning/vehicle_command
+      speed:             /ap1/actuation/speed
+      global_route:      /ap1/planning/route
+    pose_timeout_s: 0.5
+    speed_timeout_s: 0.5
+    max_future_skew_s: 0.1
+    max_position_variance_m2: 0.25
+    max_yaw_variance_rad2: 0.15
+    centerline_sample_spacing_m: 1.0
+    default_speed_limit_mps: 3.0
+    max_speed_limit_mps: 3.0
+    goal_tolerance_m: 1.5
+    stop_speed_threshold_mps: 0.05
+    off_route_lateral_threshold_m: 2.5
+    off_route_heading_threshold_rad: 1.05
+    off_route_confirm_count: 3
+    replan_cooldown_s: 1.0
+    ego_match_max_dist_m: 5.0
+    ego_match_max_yaw_rad: 1.0471975512
+    goal_match_max_dist_m: 5.0
+
+plant2_node:
+  ros__parameters:
+    map_bundle_dir: ""
+    timer_rate_hz: 10.0
+    topics:
+      global_route:         /ap1/planning/route
+      localization_pose:    /ap1/localization/pose
+      localization_objects: /ap1/localization/objects
+      candidate_path:       /ap1/planning/candidate_path
+      debug_bev:            /ap1/planning/debug_bev
+    pose_timeout_s: 0.5
+    objects_timeout_s: 0.5
+    max_future_skew_s: 0.1
+    require_objects: true
+    max_position_variance_m2: 0.25
+    max_yaw_variance_rad2: 0.15
+    publish_debug_bev: true
+    # Proposer backend: "onnx" (requires model_path) or "mock" (CPU/CI without weights).
+    proposer_mode: "onnx"
+    model_path: "/opt/ap1/models/plant2.onnx"
+    model_sha256: "ed4b7c3112004d9f11111ee2b45cd35817144646427bea22c7835d51b0826376"
+    # Execution provider: "auto" (prefers CUDA, logs warning on CPU fallback),
+    # "cuda" (on-vehicle strict GPU enforcement; fails fast without CUDA), or "cpu".
+    execution_provider: "auto"
+    warmup_runs: 2
+    onnx_intra_op_threads: 0
+    onnx_inter_op_threads: 0
+    mock_speed_mps: 2.0
+    adapter_latency_budget_ms: 15.0
+    inference_latency_budget_ms: 35.0
+    total_latency_budget_ms: 50.0
+
+trajectory_node:
+  ros__parameters:
+    map_bundle_dir: ""
+    timer_rate_hz: 10.0
+    odom_frame: "odom"
+    map_frame: "map"
+    base_frame: "base_link"
+    topics:
+      candidate_path:       /ap1/planning/candidate_path
+      global_route:         /ap1/planning/route
+      vehicle_command:      /ap1/planning/vehicle_command
+      localization_pose:    /ap1/localization/pose
+      speed:                /ap1/actuation/speed
+      localization_objects: /ap1/localization/objects
+      trajectory:           /ap1/planning/trajectory
+      diagnostics:          /ap1/planning/diagnostics
+    # Freshness & health guards
+    candidate_timeout_s: 0.5
+    pose_timeout_s: 0.5
+    speed_timeout_s: 0.5
+    objects_timeout_s: 0.5
+    max_future_skew_s: 0.1
+    require_objects: true
+    max_position_variance_m2: 0.25
+    max_yaw_variance_rad2: 0.15
+    # Vehicle & Ackermann geometry (aligned with ap1_control/config/control.yaml)
+    wheelbase_m: 2.5
+    max_steering_angle_rad: 0.5
+    vehicle_length_m: 3.0
+    vehicle_width_m: 1.4
+    rear_overhang_m: 0.5
+    num_footprint_circles: 3
+    # Speed & kinematic envelope (0-3 m/s golf kart)
+    max_speed_mps: 3.0
+    tier2_max_speed_mps: 2.0
+    max_accel_mps2: 1.0
+    max_decel_mps2: 1.5
+    max_accel_hard_mps2: 2.0
+    max_decel_hard_mps2: 3.0
+    safe_stop_decel_mps2: 2.0
+    max_lateral_accel_mps2: 1.5
+    max_lateral_accel_hard_mps2: 2.0
+    max_jerk_mps3: 2.5
+    # Spline, profiling & clearance
+    spline_sample_spacing_m: 0.25
+    trajectory_dt_s: 0.1
+    trajectory_horizon_s: 3.0
+    tier1_max_hold_s: 0.3
+    boundary_margin_m: 0.15
+    obstacle_inflation_m: 0.25
+    obstacle_follow_margin_m: 1.5
+    stop_line_margin_m: 0.5
+    stop_line_dwell_s: 1.5
+    non_collidable_object_classes:
+      - "sign.stop"
+      - "sign.animal_crossing"
+      - "sign.other"
+    latency_budget_ms: 10.0
+
+planning_viz_node:
+  ros__parameters:
+    map_bundle_dir: ""
+    timer_rate_hz: 10.0
+    stale_timeout_s: 1.0
+    wheelbase_m: 2.5
+    max_speed_mps: 3.0
+    map_frame: "map"
+    topics:
+      global_route:         /ap1/planning/route
+      candidate_path:       /ap1/planning/candidate_path
+      trajectory:           /ap1/planning/trajectory
+      diagnostics:          /ap1/planning/diagnostics
+      localization_objects: /ap1/localization/objects
+      control_command:      /ap1/control/command
+      map_markers:          /ap1/planning/map_markers
+      markers:              /ap1/planning/markers

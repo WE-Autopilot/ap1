@@ -1,0 +1,18 @@
+{
+  "bundle_name": "carla_town01_v0.1",
+  "carla_map": "Town01",
+  "carla_version": "0.9.16",
+  "spawn_point_index": 0,
+  "origin_in_carla_ros": {
+    "x": 334.7345886230469,
+    "y": -273.74285888671875,
+    "z": 0.29999998211860657,
+    "yaw_rad": -1.571400198572072
+  },
+  "pcd_file": "map.pcd",
+  "passenger_stops": [
+    "stop_a",
+    "stop_b"
+  ],
+  "osm_sha256": "34f34d6c68e83a4bf93f59420c2387e5458938d1f9ab3a789d01e632429076bd"
+}

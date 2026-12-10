@@ -1,65 +1,70 @@
-/**
- * Created: Oct. 11, 2025
- * Author(s): Aly Ashour
- */
+#ifndef AP1_CONTROL_CONTROL_NODE_HPP
+#define AP1_CONTROL_CONTROL_NODE_HPP
 
-#ifndef AP1_CONTROL_NODE_HPP
-#define AP1_CONTROL_NODE_HPP
+#include <ap1_msgs/msg/control_command.hpp>
+#include <ap1_msgs/msg/float_stamped.hpp>
+#include <ap1_msgs/msg/trajectory.hpp>
+#include <builtin_interfaces/msg/time.hpp>
+#include <diagnostic_msgs/msg/diagnostic_array.hpp>
+#include <rclcpp/rclcpp.hpp>
+#include <tf2_ros/buffer.h>
+#include <tf2_ros/transform_listener.h>
 
-#include <iostream>
-#include <string>
+#include <cstdint>
+#include <memory>
+#include <optional>
 
-#include "rclcpp/rclcpp.hpp"
-
-#include "ap1_msgs/msg/speed_profile_stamped.hpp"
-#include "ap1_msgs/msg/target_path_stamped.hpp"
-#include "ap1_msgs/msg/float_stamped.hpp"
-
-#include "ap1/control/ackermann_controller.hpp"
-#include "ap1/control/icontroller.hpp"
+#include "ap1/control/actuation_sink.hpp"
+#include "ap1/control/control_config.hpp"
+#include "ap1/control/control_types.hpp"
+#include "ap1/control/trajectory_tracker.hpp"
 
 namespace ap1::control
 {
+
 class ControlNode : public rclcpp::Node
 {
-  private:
-    // Fields
+  public:
+    explicit ControlNode(
+        const rclcpp::NodeOptions& options = rclcpp::NodeOptions(),
+        std::shared_ptr<IActuationSink> actuation_sink = nullptr);
 
-    // Control Loop
-    const double rate_hz_;
+    ControlMode lastMode() const noexcept { return last_mode_; }
+
+  private:
+    void onTrajectory(const ap1_msgs::msg::Trajectory::SharedPtr msg);
+    void onSpeed(const ap1_msgs::msg::FloatStamped::SharedPtr msg);
+    void onTimer();
+
+    int64_t stampOrNowNs(const builtin_interfaces::msg::Time& stamp) const;
+    std::optional<Pose2D> lookupOdomFromBase(int64_t* out_stamp_ns) const;
+
+    void publishCommand(const ControlOutput& output, int64_t now_ns);
+    void publishDiagnostics(
+        const ControlOutput& output,
+        const ControlDiagnostics& diag,
+        int64_t now_ns);
+
+    ControlConfig config_;
+    std::unique_ptr<TrajectoryTracker> tracker_;
+    std::shared_ptr<IActuationSink> actuation_sink_;
+
+    std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
+    std::unique_ptr<tf2_ros::TransformListener> tf_listener_;
+
+    rclcpp::Subscription<ap1_msgs::msg::Trajectory>::SharedPtr trajectory_sub_;
+    rclcpp::Subscription<ap1_msgs::msg::FloatStamped>::SharedPtr speed_sub_;
+
+    rclcpp::Publisher<ap1_msgs::msg::ControlCommand>::SharedPtr command_pub_;
+    rclcpp::Publisher<diagnostic_msgs::msg::DiagnosticArray>::SharedPtr diagnostics_pub_;
+
     rclcpp::TimerBase::SharedPtr timer_;
 
-    // Controller
-    std::unique_ptr<IController> controller_;
-    AckermannController ackermann_controller_;
-
-    // Memory
-    ap1_msgs::msg::SpeedProfileStamped::SharedPtr speed_profile_;
-    ap1_msgs::msg::TargetPathStamped::SharedPtr target_path_;
-    ap1_msgs::msg::FloatStamped::SharedPtr vehicle_speed_;
-    ap1_msgs::msg::FloatStamped::SharedPtr vehicle_turn_angle;
-
-    // Subs
-    rclcpp::Subscription<ap1_msgs::msg::TargetPathStamped>::SharedPtr target_path_sub_;
-    rclcpp::Subscription<ap1_msgs::msg::SpeedProfileStamped>::SharedPtr speed_profile_sub_;
-    rclcpp::Subscription<ap1_msgs::msg::FloatStamped>::SharedPtr vehicle_speed_sub_;
-    rclcpp::Subscription<ap1_msgs::msg::FloatStamped>::SharedPtr vehicle_turn_angle_sub_;
-
-    // Pubs
-    rclcpp::Publisher<ap1_msgs::msg::FloatStamped>::SharedPtr turning_angle_pub_;
-    rclcpp::Publisher<ap1_msgs::msg::FloatStamped>::SharedPtr motor_power_pub_;
-    rclcpp::Publisher<ap1_msgs::msg::FloatStamped>::SharedPtr brake_pub_;
-
-    // Methods
-    void on_speed_profile(const ap1_msgs::msg::SpeedProfileStamped::SharedPtr speed_profile);
-    void on_path(const ap1_msgs::msg::TargetPathStamped::SharedPtr target_path);
-    void on_speed(const ap1_msgs::msg::FloatStamped::SharedPtr speed);
-    void on_turn_angle(const ap1_msgs::msg::FloatStamped::SharedPtr turn_angle);
-    void control_loop_callback();
-
-  public:
-    explicit ControlNode(double rate_hz = 60);
+    std::optional<TrajectoryInput> latest_trajectory_;
+    std::optional<VehicleFeedback> latest_speed_;
+    ControlMode last_mode_{ControlMode::Disengaged};
 };
-} // namespace ap1::control
 
-#endif // AP1_CONTROL_NODE_HPP
+}  // namespace ap1::control
+
+#endif  // AP1_CONTROL_CONTROL_NODE_HPP

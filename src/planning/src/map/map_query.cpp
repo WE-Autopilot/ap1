@@ -210,6 +210,58 @@ std::optional<NearestLaneletMatch> MapQuery::findNearestLanelet(
     return best_match;
 }
 
+std::optional<NearestLaneletMatch> MapQuery::findNearestLaneletByPosition(
+    double x,
+    double y,
+    double max_dist_m) const
+{
+    if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(max_dist_m) || max_dist_m < 0.0)
+    {
+        return std::nullopt;
+    }
+
+    const BoundingBox2D search_box{
+        x - max_dist_m, y - max_dist_m, x + max_dist_m, y + max_dist_m};
+    const auto candidates = map_->laneletLayer.search(toLaneletBBox(search_box));
+
+    const lanelet::BasicPoint2d query_pt(x, y);
+    std::optional<NearestLaneletMatch> best_match;
+    double best_centerline_dist = std::numeric_limits<double>::infinity();
+
+    for (const auto& ll : candidates)
+    {
+        const double poly_dist = lanelet::geometry::distance2d(lanelet::utils::to2D(ll), query_pt);
+        if (poly_dist > max_dist_m)
+        {
+            continue;
+        }
+
+        const auto cl_2d = lanelet::utils::to2D(ll.centerline());
+        const auto proj = projectOntoCenterline(cl_2d, x, y);
+        if (!proj.valid)
+        {
+            continue;
+        }
+
+        const bool is_better =
+            !best_match.has_value() ||
+            (poly_dist < best_match->distance_m - 1e-6) ||
+            (std::abs(poly_dist - best_match->distance_m) <= 1e-6 &&
+             proj.distance_m < best_centerline_dist - 1e-6) ||
+            (std::abs(poly_dist - best_match->distance_m) <= 1e-6 &&
+             std::abs(proj.distance_m - best_centerline_dist) <= 1e-6 &&
+             ll.id() < best_match->lanelet_id);
+
+        if (is_better)
+        {
+            best_match = NearestLaneletMatch{ll.id(), poly_dist, 0.0, proj.yaw_rad};
+            best_centerline_dist = proj.distance_m;
+        }
+    }
+
+    return best_match;
+}
+
 std::vector<lanelet::ConstLanelet> MapQuery::queryBoundingBox(
     double min_x,
     double min_y,
@@ -362,6 +414,24 @@ std::vector<PassengerStop> MapQuery::getPassengerStops() const
             return a.id < b.id;
         });
     return stops;
+}
+
+std::optional<PassengerStop> MapQuery::findPassengerStopByName(const std::string& name) const
+{
+    if (name.empty())
+    {
+        return std::nullopt;
+    }
+
+    const auto stops = getPassengerStops();
+    for (const auto& stop : stops)
+    {
+        if (stop.name == name)
+        {
+            return stop;
+        }
+    }
+    return std::nullopt;
 }
 
 MapManager::MapManager(LoadedMap loaded, SemanticTagConfig tag_config)

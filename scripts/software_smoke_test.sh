@@ -1,24 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Software-only AP1 smoke test.
+# Software-only AP1.26 ICD smoke test (headless, no CARLA or hardware required).
 #
-# This validates the stack up to the hardware boundary by using synthetic
-# perception, synthetic odometry, and synthetic actuation feedback. It expects
-# the workspace to include the related smoke-test PRs for mapping/control/AP1.
+# Launches the locked PnC backend (`global_router_node`, `plant2_node` in mock
+# mode, `trajectory_node`, `ap1_control`) against the checked-in routing map
+# fixture, drives it with synthetic M&L / actuation / HCI inputs, and verifies
+# all 6 AP1.26 ICD output topics plus the DRIVE -> HOLD_STOP transition.
 
-WORKSPACE="${AP1_WORKSPACE:-$HOME/weap/ap1}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DEFAULT_WORKSPACE="$(cd "$SCRIPT_DIR/.." && pwd)"
+WORKSPACE="${AP1_WORKSPACE:-$DEFAULT_WORKSPACE}"
 LOG_DIR="${AP1_SMOKE_LOG_DIR:-/tmp/ap1-smoke}"
-STARTUP_SEC="${AP1_SMOKE_STARTUP_SEC:-8}"
-TOPIC_TIMEOUT_SEC="${AP1_SMOKE_TOPIC_TIMEOUT_SEC:-8}"
+TIMEOUT_SEC="${AP1_SMOKE_TIMEOUT_SEC:-25}"
+MAP_BUNDLE_DIR="${AP1_SMOKE_MAP_BUNDLE_DIR:-$WORKSPACE/src/planning/test/fixtures/test_routing_map_bundle}"
 
 mkdir -p "$LOG_DIR"
 
+PNC_PID=""
 cleanup() {
-    if [[ -f "$LOG_DIR/full_system.pid" ]]; then
-        local pid
-        pid="$(cat "$LOG_DIR/full_system.pid")"
-        kill "$pid" 2>/dev/null || true
+    if [[ -n "$PNC_PID" ]]; then
+        kill -TERM -- "-$PNC_PID" 2>/dev/null || kill "$PNC_PID" 2>/dev/null || true
+        wait "$PNC_PID" 2>/dev/null || true
     fi
 }
 trap cleanup EXIT
@@ -30,39 +33,21 @@ source /opt/ros/jazzy/setup.bash
 source install/setup.bash
 set -u
 
-ros2 launch ap1_bringup full_system.launch.py \
-    use_synthetic_perception:=true \
-    use_synthetic_odometry:=true \
-    use_synthetic_actuation_feedback:=true \
-    > "$LOG_DIR/full_system.log" 2>&1 &
-echo "$!" > "$LOG_DIR/full_system.pid"
+setsid ros2 launch ap1_bringup pnc_backend.launch.py \
+    map_bundle_dir:="$MAP_BUNDLE_DIR" \
+    proposer_mode:=mock \
+    vehicle_profile:=kart \
+    use_sim_time:=false \
+    enable_viz:=false \
+    > "$LOG_DIR/pnc_backend.log" 2>&1 &
+PNC_PID="$!"
 
-sleep "$STARTUP_SEC"
+python3 "$WORKSPACE/scripts/synthetic_pnc_stimulus.py" \
+    --timeout-s "$TIMEOUT_SEC" \
+    | tee "$LOG_DIR/stimulus.log"
 
-check_topic_once() {
-    local topic="$1"
-    local output_name="$2"
-    local output_path="$LOG_DIR/$output_name"
-
-    if timeout "${TOPIC_TIMEOUT_SEC}s" ros2 topic echo --once "$topic" \
-        > "$output_path" 2>&1; then
-        echo "PASS $topic"
-    else
-        echo "FAIL $topic"
-        cat "$output_path"
-        return 1
-    fi
-}
-
-check_topic_once /ap1/mapping/odometer odometer.txt
-check_topic_once /ap1/mapping/entities entities.txt
-check_topic_once /ap1/mapping/lanes lanes.txt
-check_topic_once /ap1/planning/target_path target_path.txt
-check_topic_once /ap1/control/motor_power motor_power.txt
-check_topic_once /ap1/control/turn_angle turn_angle.txt
-
-ros2 node list > "$LOG_DIR/nodes.txt"
-ros2 topic list | sort > "$LOG_DIR/topics.txt"
+ros2 node list > "$LOG_DIR/nodes.txt" || true
+ros2 topic list | sort > "$LOG_DIR/topics.txt" || true
 
 echo
-echo "Smoke test passed. Logs: $LOG_DIR"
+echo "AP1.26 ICD smoke test passed. Logs: $LOG_DIR"

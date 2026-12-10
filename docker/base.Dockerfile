@@ -40,7 +40,9 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends /tmp/ros2-apt-source.deb && \
     rm -f /tmp/ros2-apt-source.deb && \
     apt-get update && \
-    apt-get install -y --no-install-recommends "ros-${ROS_DISTRO}-ros-base" && \
+    apt-get install -y --no-install-recommends \
+      "ros-${ROS_DISTRO}-ros-base" \
+      "ros-${ROS_DISTRO}-foxglove-bridge" && \
     rm -rf /var/lib/apt/lists/*
 
 # install bootstrap tools

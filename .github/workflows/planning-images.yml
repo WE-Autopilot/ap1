@@ -55,6 +55,13 @@ jobs:
         if: matrix.variant == 'cpu'
         run: python3 docker/tests/check_planning_matrix.py
 
+      - name: Test pure-Python simulation & bridge suite
+        if: matrix.variant == 'cpu'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pytest python3-numpy python3-yaml
+          python3 -m pytest simulation/tests -v
+
       - name: Build image
         uses: docker/bake-action@v7
         env:
@@ -84,12 +91,18 @@ jobs:
               colcon test --base-paths /phase0-src --packages-select ap1_msgs ap1_planning
               colcon test-result --verbose'
 
-      - name: Smoke test
+      - name: Smoke test (AP1.26 ICD planning stack)
         run: |
-          docker run --rm "$IMAGE:$VARIANT" bash -c '
-            timeout 10 ros2 run ap1_planning planner_node \
-              --ros-args --params-file /opt/ap1/share/ap1_planning/config/planner.yaml
-            test $? -eq 124'
+          docker run --rm \
+            -v "$PWD/src/planning/test/fixtures/test_routing_map_bundle:/opt/ap1/maps/smoke:ro" \
+            "$IMAGE:$VARIANT" bash -c '
+              set -eo pipefail
+              rc=0
+              timeout 10 ros2 launch ap1_planning planning.launch.py \
+                map_bundle_dir:=/opt/ap1/maps/smoke \
+                proposer_mode:=mock \
+                enable_viz:=false || rc=$?
+              test "$rc" -eq 124'
 
       - name: Log in to GHCR
         if: env.PUSH == 'true'

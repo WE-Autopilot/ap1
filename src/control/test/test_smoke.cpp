@@ -1,9 +1,10 @@
 #include <gtest/gtest.h>
 
-// Stand-in constant: replace with real control config header later
-constexpr double kControlLoopPeriodMs = 10.0;
+#include "ap1/control/control_config.hpp"
 
-TEST(SmokeTest, ControlLoopPeriodIs100Hz) {
-  const double frequency_hz = 1000.0 / kControlLoopPeriodMs;
-  EXPECT_DOUBLE_EQ(frequency_hz, 100.0);
+TEST(SmokeTest, DefaultControlRateIs50Hz)
+{
+    const auto cfg = ap1::control::ControlConfig::defaults();
+    EXPECT_NO_THROW(cfg.validate());
+    EXPECT_DOUBLE_EQ(cfg.control_rate_hz, 50.0);
 }

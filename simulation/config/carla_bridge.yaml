@@ -1,0 +1,31 @@
+# Default settings for simulation/bridge/carla_bridge_node.py.
+# CLI flags override individual keys (e.g., --map, --tick-s, --pacing-mode).
+
+map: Town01
+tick_s: 0.02                      # 50 Hz synchronous CARLA step
+vehicle: vehicle.tesla.model3
+spawn_point: 0
+
+max_speed_mps: 3.0                # AP1 low-speed operating cap (0-3 m/s)
+delta_max_rad: 1.05               # max front-wheel steering angle (rad, Tesla Model 3 = 70 deg)
+watchdog_timeout_s: 0.25          # sim-time control command freshness timeout (s)
+objects_max_range_m: 80.0         # horizontal range gate for /ap1/localization/objects (m)
+
+pacing_mode: realtime             # realtime (max_rtf cap) or lockstep (deterministic CI)
+max_rtf: 1.0                      # maximum real-time factor in realtime pacing mode
+settle_s: 1.0                     # initial standstill ticks for vehicle suspension settle (s)
+pose_publish_divisor: 5           # 50 Hz / 5 = 10 Hz for map->odom, pose, objects
+
+map_frame: map
+odom_frame: odom
+base_frame: base_link
+follow_camera: true
+
+# CARLA VehicleAckermannControllerSettings tuned for smooth low-speed tracking (0-3 m/s).
+ackermann_controller:
+  speed_kp: 1.5
+  speed_ki: 0.1
+  speed_kd: 0.0
+  accel_kp: 0.45
+  accel_ki: 0.08
+  accel_kd: 0.0

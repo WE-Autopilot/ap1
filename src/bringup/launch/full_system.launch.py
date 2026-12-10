@@ -1,22 +1,23 @@
+"""Launch the full AP1 autonomy stack (perception + PnC backend)."""
+
 import os
 from pathlib import Path
 
 from launch import LaunchDescription
-from launch_ros.actions import Node
 from launch.actions import (
+    DeclareLaunchArgument,
     IncludeLaunchDescription,
     SetEnvironmentVariable,
     Shutdown,
 )
-from ament_index_python.packages import get_package_share_directory
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-
-'''
-This file kinda works, but because of the logs of the other packages, it screws up the interface itself, not being able to click
-'''
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch_ros.actions import Node
+from launch_ros.substitutions import FindPackageShare
 
 
 def _find_perception_venv_site_packages():
+    """Locate the perception virtualenv site-packages directory if present."""
     override = os.environ.get('AP1_PERCEPTION_VENV')
     candidates = []
     if override:
@@ -45,9 +46,47 @@ def _find_perception_venv_site_packages():
 
 
 def generate_launch_description():
-    # Helper so that a failure in this node takes down all of AP1 instead of just continuing
-    def CriticalNode(**kwargs):
+    """Generate launch description for perception and PnC backend nodes."""
+    def critical_node(**kwargs):
         return Node(on_exit=Shutdown(), **kwargs)
+
+    declare_args = [
+        DeclareLaunchArgument(
+            'map_bundle_dir',
+            default_value='',
+            description='Path to the AP1 Lanelet2 map bundle directory.',
+        ),
+        DeclareLaunchArgument(
+            'proposer_mode',
+            default_value='onnx',
+            description='PlanT2 proposer mode: onnx or mock.',
+        ),
+        DeclareLaunchArgument(
+            'model_path',
+            default_value='/opt/ap1/models/plant2.onnx',
+            description='Path to the PlanT2 ONNX model file.',
+        ),
+        DeclareLaunchArgument(
+            'execution_provider',
+            default_value='auto',
+            description='ONNX Runtime execution provider: auto, cuda, or cpu.',
+        ),
+        DeclareLaunchArgument(
+            'vehicle_profile',
+            default_value='kart',
+            description='Control vehicle profile: kart or carla.',
+        ),
+        DeclareLaunchArgument(
+            'use_sim_time',
+            default_value='false',
+            description='Use simulation (/clock) time if true.',
+        ),
+        DeclareLaunchArgument(
+            'enable_viz',
+            default_value='true',
+            description='Launch planning_viz_node for Foxglove 3D markers.',
+        ),
+    ]
 
     perception_site_packages = _find_perception_venv_site_packages()
     env_actions = (
@@ -59,69 +98,43 @@ def generate_launch_description():
         ]
         if perception_site_packages else []
     )
-    
-    # == CONTROL NODE ==
-    pkg_share = get_package_share_directory('ap1_control')
-    control_yaml_path = os.path.join(pkg_share, 'config', 'control.yaml')
-    control = CriticalNode(
-        package='ap1_control',
-        executable='control_node',
-        name='ap1_control',
-        output='log', 
-        parameters=[control_yaml_path],
+
+    pnc_backend = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            PathJoinSubstitution([
+                FindPackageShare('ap1_bringup'),
+                'launch',
+                'pnc_backend.launch.py',
+            ])
+        ),
+        launch_arguments={
+            'map_bundle_dir': LaunchConfiguration('map_bundle_dir'),
+            'proposer_mode': LaunchConfiguration('proposer_mode'),
+            'model_path': LaunchConfiguration('model_path'),
+            'execution_provider': LaunchConfiguration('execution_provider'),
+            'vehicle_profile': LaunchConfiguration('vehicle_profile'),
+            'use_sim_time': LaunchConfiguration('use_sim_time'),
+            'enable_viz': LaunchConfiguration('enable_viz'),
+        }.items(),
     )
 
-    # == PLANNER NODE ==
-    pkg_share = get_package_share_directory('ap1_planning')
-    planner_yaml_path = os.path.join(pkg_share, 'config', 'planner.yaml')
-    planner = CriticalNode(
-        package='ap1_planning',
-        executable='planner_node',
-        name='ap1_planning',
-        output='log', 
-        parameters=[planner_yaml_path]
-    )
-
-    # == PERCEPTION NODES ==
-    yolo = CriticalNode(
+    yolo = critical_node(
         package='ap1_perception',
         executable='yolo_node',
         name='ap1_yolo',
         output='log',
     )
-    ufld_ground = CriticalNode(
+    ufld_ground = critical_node(
         package='ap1_perception',
         executable='ufld_ground_node',
         name='ap1_ufld_ground',
         output='log',
     )
 
-    # == CONSOLE NODE ==
-    console = Node(
-        package='ap1_console',
-        executable='console',
-        name='ap1_console',
-        output='screen',
-    )
-
-    # == MAPPING ==
-    """
-    mapping = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(
-                get_package_share_directory('ap1_mapping'),
-                'launch',
-                'mapping_pipeline.launch.py'
-            )
-        )
-    )
-    """
-
-    return LaunchDescription(env_actions + [
-        control,
-        planner,
+    return LaunchDescription([
+        *declare_args,
+        *env_actions,
+        pnc_backend,
         yolo,
         ufld_ground,
-        console,
-        # mapping
     ])

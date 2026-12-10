@@ -1,7 +1,34 @@
 ap1_control:
   ros__parameters:
-    wheelbase: 2.5
-    a_max: 3.0
-    delta_max: 0.5
-    throttle_gain: 1.0
-    brake_gain: 1.0
+    # Default profile aligned with AP1 golf kart (control_kart.yaml)
+    control_rate_hz: 50.0
+    trajectory_timeout_s: 0.5
+    speed_timeout_s: 0.35
+    tf_timeout_s: 0.25
+    max_future_skew_s: 0.1
+    horizon_grace_s: 0.1
+
+    wheelbase_m: 2.5
+    delta_max_rad: 0.5
+    max_steering_rate_rad_s: 1.0
+    max_speed_mps: 3.0
+    a_max_mps2: 2.0
+    d_max_mps2: 3.0
+    hold_stop_decel_mps2: 2.0
+
+    lookahead_min_m: 1.5
+    lookahead_gain_s: 0.6
+    lookahead_max_m: 4.0
+    min_lookahead_dist_m: 0.25
+
+    kp_speed: 1.2
+    ki_speed: 0.3
+    kff_accel: 1.0
+    integral_limit_mps: 2.0
+    ff_dt_s: 0.1
+
+    stop_speed_threshold_mps: 0.05
+    negative_speed_tolerance_mps: 0.1
+
+    odom_frame: "odom"
+    base_frame: "base_link"

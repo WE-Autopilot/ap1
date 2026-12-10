@@ -13,26 +13,17 @@
 
 ## Software smoke test
 
-`software_smoke_test.sh` validates the AP1 software stack up to the hardware
-boundary using synthetic inputs:
+`software_smoke_test.sh` runs a headless end-to-end AP1.26 ICD check of the PnC stack (`global_router_node`, `plant2_node` in `mock` mode, `trajectory_node`, `ap1_control`) against the checked-in routing map fixture using `synthetic_pnc_stimulus.py` (no CARLA or hardware required).
+
+Build the workspace first (`colcon build --packages-up-to ap1_bringup ap1_planning ap1_control`), then run:
 
 ```bash
-AP1_WORKSPACE=~/weap/ap1 ./scripts/software_smoke_test.sh
+./scripts/software_smoke_test.sh
 ```
 
-It checks that these topics publish at least once:
+Optional overrides: `AP1_WORKSPACE`, `AP1_SMOKE_LOG_DIR` (default `/tmp/ap1-smoke`), `AP1_SMOKE_TIMEOUT_SEC` (default `25`), `AP1_SMOKE_MAP_BUNDLE_DIR`.
 
-```text
-/ap1/mapping/odometer
-/ap1/mapping/entities
-/ap1/mapping/lanes
-/ap1/planning/target_path
-/ap1/control/motor_power
-/ap1/control/turn_angle
-```
-
-This requires the software smoke-test PRs that add synthetic perception,
-synthetic odometry, synthetic actuation feedback, and full-system launch flags.
+It verifies all 6 AP1.26 ICD outputs (`/ap1/planning/route`, `/ap1/planning/candidate_path`, `/ap1/planning/trajectory`, `/ap1/planning/diagnostics`, `/ap1/control/command`, `/ap1/control/diagnostics`) plus the `DRIVE -> HOLD_STOP` transition.
 
 ## RealSense IMU bag summary
 
