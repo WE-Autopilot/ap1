@@ -58,6 +58,9 @@ ament_target_dependencies(dead_reckoning_node
   ap1_msgs
 )
 
+add_executable(vcu_odometry_node src/vcu_odometry_node.cpp)
+ament_target_dependencies(vcu_odometry_node rclcpp nav_msgs)
+
 add_executable(ndt_tf_relay src/ndt_tf_relay.cpp)
 ament_target_dependencies(ndt_tf_relay
   rclcpp geometry_msgs nav_msgs sensor_msgs std_srvs tf2 tf2_ros tf2_geometry_msgs
@@ -78,7 +81,8 @@ ament_target_dependencies(fake_perception_objects
   ap1_msgs
 )
 
-install(TARGETS localization_node dead_reckoning_node ndt_tf_relay object_relay_node fake_perception_objects
+install(TARGETS localization_node dead_reckoning_node vcu_odometry_node ndt_tf_relay
+  object_relay_node fake_perception_objects
   DESTINATION lib/${PROJECT_NAME}
 )
 
