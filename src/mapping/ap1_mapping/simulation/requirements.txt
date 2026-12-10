@@ -3,6 +3,6 @@
 #
 # The CARLA client must match the server's version; record_bag.py stops at
 # startup if it doesn't. Change this pin when the team moves to a new server.
-carla==0.9.16
+carla==1.0
 numpy
 PyYAML

@@ -193,7 +193,9 @@ def main():
             wheels = ego.get_physics_control().wheels
             if len(wheels) != 4:
                 raise RuntimeError('--wheel-speed requires a four-wheel CARLA vehicle')
-            rear_radii_m = [wheel.radius / 100.0 for wheel in wheels[2:]]
+            # cm in both versions; CARLA 1.0 renamed radius to wheel_radius
+            rear_radii_m = [(wheel.wheel_radius if hasattr(wheel, 'wheel_radius') else wheel.radius) / 100.0
+                            for wheel in wheels[2:]]
             if any(not math.isfinite(radius) or radius <= 0.0 for radius in rear_radii_m):
                 raise RuntimeError('CARLA returned an invalid rear-wheel radius')
         lidar_sensor = attach_sensor(world, ego, 'sensor.lidar.ray_cast', lidar_attrs,

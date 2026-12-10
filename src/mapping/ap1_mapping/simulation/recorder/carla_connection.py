@@ -39,6 +39,10 @@ def open_world(client, map_name, tick_s):
     original = world.get_settings()
     original.synchronous_mode = False   # left in sync mode, the server would freeze
     world.apply_settings(original)
+    # CARLA 1.0 ships only the layered Town01_Opt etc., so Town01 means that there
+    maps = {m.rsplit('/', 1)[-1].lower() for m in client.get_available_maps()}
+    if map_name.lower() not in maps and f'{map_name}_opt'.lower() in maps:
+        map_name += '_Opt'
     if world.get_map().name.rsplit('/', 1)[-1].lower() != map_name.lower():
         world = client.load_world(map_name)
     else:

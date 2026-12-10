@@ -45,7 +45,7 @@ RUN apt-get update && \
 # contents on every build machine. --no-deps keeps pip from replacing apt's numpy.
 ARG AP1_CARLA=0
 RUN if [ "${AP1_CARLA}" = "1" ]; then \
-      pip install --no-cache-dir --no-deps carla==0.9.16; \
+      pip install --no-cache-dir --no-deps carla==1.0; \
     fi
 # Where map_bag and record_bag look for bags and write maps; compose mounts the
 # repo's bags/ and maps/ there

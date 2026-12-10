@@ -137,8 +137,9 @@ def nearest_edge(edges, x, y, road_id, lane_id):
 def vehicle_geometry(vehicle):
     """(wheelbase m, max steer deg) from the vehicle's physics."""
     wheels = vehicle.get_physics_control().wheels
-    wb = wheels[0].position.distance(wheels[2].position)
-    return (wb / 100.0 if wb > 20.0 else wb), wheels[0].max_steer_angle   # older CARLA: cm
+    pos = [w.location if hasattr(w, 'location') else w.position for w in (wheels[0], wheels[2])]
+    wb = pos[0].distance(pos[1])   # CARLA 1.0: location in m; 0.9.x: position in cm
+    return (wb / 100.0 if wb > 20.0 else wb), wheels[0].max_steer_angle
 
 
 class RouteFollower:
