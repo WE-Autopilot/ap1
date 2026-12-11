@@ -257,3 +257,333 @@ def test_foxglove_layout_is_valid_json_with_yolo_user_script():
     assert '/ap1/perception/objects_2d' in script
     assert '/studio_script/objects_2d_annotations' in script
 
+
+def test_launch_file_preserves_simulation_yaml_defaults(monkeypatch):
+    import importlib.util
+    import types
+
+    class FakeDeclareLaunchArgument:
+        def __init__(self, name, default_value='', description=''):
+            self.name = name
+            self.default_value = default_value
+            self.description = description
+
+    class FakeOpaqueFunction:
+        def __init__(self, function):
+            self.function = function
+
+    class FakeLaunchConfiguration:
+        def __init__(self, name):
+            self.name = name
+
+        def perform(self, context):
+            return context[self.name]
+
+    class FakeParameterValue:
+        def __init__(self, value, value_type=None):
+            # Mirror launch_ros ParameterValue: concrete non-Substitution values
+            # must already be instances of value_type (strings are not coerced).
+            if not isinstance(value, FakeLaunchConfiguration) and value_type is not None:
+                if not isinstance(value, value_type):
+                    raise TypeError(f'value={value!r} is not an instance of {value_type!r}')
+            self.value = value
+            self.value_type = value_type
+
+    class FakeNode:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+    class FakeLaunchDescription:
+        def __init__(self, entities):
+            self.entities = entities
+
+    ament_mod = types.ModuleType('ament_index_python')
+    ament_pkgs = types.ModuleType('ament_index_python.packages')
+    ament_pkgs.get_package_share_directory = lambda _pkg: str(PKG_ROOT)
+
+    launch_mod = types.ModuleType('launch')
+    launch_mod.LaunchDescription = FakeLaunchDescription
+    launch_actions = types.ModuleType('launch.actions')
+    launch_actions.DeclareLaunchArgument = FakeDeclareLaunchArgument
+    launch_actions.OpaqueFunction = FakeOpaqueFunction
+    launch_subs = types.ModuleType('launch.substitutions')
+    launch_subs.LaunchConfiguration = FakeLaunchConfiguration
+
+    launch_ros_mod = types.ModuleType('launch_ros')
+    launch_ros_actions = types.ModuleType('launch_ros.actions')
+    launch_ros_actions.Node = FakeNode
+    launch_ros_param = types.ModuleType('launch_ros.parameter_descriptions')
+    launch_ros_param.ParameterValue = FakeParameterValue
+
+    for mod_name, mod in {
+        'ament_index_python': ament_mod,
+        'ament_index_python.packages': ament_pkgs,
+        'launch': launch_mod,
+        'launch.actions': launch_actions,
+        'launch.substitutions': launch_subs,
+        'launch_ros': launch_ros_mod,
+        'launch_ros.actions': launch_ros_actions,
+        'launch_ros.parameter_descriptions': launch_ros_param,
+    }.items():
+        monkeypatch.setitem(sys.modules, mod_name, mod)
+
+    spec = importlib.util.spec_from_file_location(
+        'live_simulation_launch_under_test',
+        PKG_ROOT / 'launch' / 'live_simulation.launch.py',
+    )
+    assert spec is not None and spec.loader is not None
+    launch_module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(launch_module)
+
+    ld = launch_module.generate_launch_description()
+    declared = [e for e in ld.entities if isinstance(e, FakeDeclareLaunchArgument)]
+    opaque = [e for e in ld.entities if isinstance(e, FakeOpaqueFunction)]
+    assert len(opaque) == 1
+    assert all(arg.default_value == '' for arg in declared)
+
+    # With no CLI overrides, only simulation.yaml is passed (nothing overwrites YAML edits).
+    default_ctx = {arg.name: arg.default_value for arg in declared}
+    nodes = opaque[0].function(default_ctx)
+    assert len(nodes) == 1
+    assert nodes[0].kwargs['parameters'] == [str(CONFIG_DIR / 'simulation.yaml')]
+
+    # Explicit CLI overrides only include provided keys with their typed ParameterValue.
+    override_ctx = dict(default_ctx)
+    override_ctx.update({'host': '10.0.0.5', 'port': '2002', 'spawn_ego': 'true'})
+    nodes = opaque[0].function(override_ctx)
+    params = nodes[0].kwargs['parameters']
+    assert len(params) == 2
+    assert params[0] == str(CONFIG_DIR / 'simulation.yaml')
+    overrides = params[1]
+    assert set(overrides) == {'host', 'port', 'spawn_ego'}
+    assert isinstance(overrides['host'].value, FakeLaunchConfiguration)
+    assert overrides['host'].value.perform(override_ctx) == '10.0.0.5' and overrides['host'].value_type is str
+    assert isinstance(overrides['port'].value, FakeLaunchConfiguration)
+    assert overrides['port'].value.perform(override_ctx) == '2002' and overrides['port'].value_type is int
+    assert isinstance(overrides['spawn_ego'].value, FakeLaunchConfiguration)
+    assert overrides['spawn_ego'].value.perform(override_ctx) == 'true' and overrides['spawn_ego'].value_type is bool
+
+
+def test_carla_actors_cleaned_up_when_init_fails_partway(monkeypatch):
+    import importlib
+    import types
+
+    # Stub ROS 2 and CARLA modules so CarlaPerceptionNode can be unit-tested offline.
+    class FakeLogger:
+        def info(self, _msg):
+            pass
+
+        def warn(self, _msg, **_kwargs):
+            pass
+
+    class FakeParamResult:
+        def __init__(self, value):
+            self.value = value
+
+    destroyed_nodes = []
+    shutdown_calls = []
+
+    class FakeRosNode:
+        def __init__(self, _name):
+            self._params = {
+                'spawn_ego': True,
+                'autopilot': True,
+                'enable_camera': True,
+                'enable_lidar': True,
+                'publish_clock': False,
+            }
+            self._destroyed = False
+
+        def declare_parameter(self, name, default, _desc=None):
+            return FakeParamResult(self._params.get(name, default))
+
+        def create_publisher(self, *_args, **_kwargs):
+            return object()
+
+        def create_timer(self, *_args, **_kwargs):
+            return object()
+
+        def get_logger(self):
+            return FakeLogger()
+
+        def destroy_node(self):
+            self._destroyed = True
+            destroyed_nodes.append(self)
+
+    class FakeActor:
+        def __init__(self, actor_id):
+            self.id = actor_id
+            self.attributes = {}
+            self.stopped = False
+
+        def listen(self, _cb):
+            pass
+
+        def stop(self):
+            self.stopped = True
+
+    class FakeBlueprint:
+        def set_attribute(self, _k, _v):
+            pass
+
+    class FakeBlueprintLib:
+        def find(self, _name):
+            return FakeBlueprint()
+
+    class FakeActorList(list):
+        def filter(self, _pattern):
+            return []
+
+    class FakeMap:
+        name = 'Town10HD'
+
+        def get_spawn_points(self):
+            return [object()]
+
+    spawned_actors = []
+
+    class FakeWorld:
+        def get_blueprint_library(self):
+            return FakeBlueprintLib()
+
+        def get_map(self):
+            return FakeMap()
+
+        def get_actors(self):
+            return FakeActorList()
+
+        def spawn_actor(self, _bp, _tf, attach_to=None):
+            actor = FakeActor(100 + len(spawned_actors))
+            spawned_actors.append(actor)
+            return actor
+
+    destroyed_batches = []
+
+    class FakeClient:
+        def __init__(self, _host, _port):
+            self._world = FakeWorld()
+
+        def set_timeout(self, _t):
+            pass
+
+        def get_client_version(self):
+            return '0.9.16'
+
+        def get_server_version(self):
+            return '0.9.16'
+
+        def get_world(self):
+            return self._world
+
+        def get_trafficmanager(self, _port):
+            raise RuntimeError('TM port 8000 already in use')
+
+        def apply_batch(self, cmds):
+            destroyed_batches.append(cmds)
+
+    fake_carla = types.ModuleType('carla')
+    fake_carla.Client = FakeClient
+    fake_carla.Location = lambda **kw: kw
+    fake_carla.Rotation = lambda **kw: kw
+    fake_carla.Transform = lambda *a, **kw: (a, kw)
+    fake_carla.command = types.SimpleNamespace(DestroyActor=lambda actor_id: ('destroy', actor_id))
+
+    ament_mod = types.ModuleType('ament_index_python')
+    ament_pkgs = types.ModuleType('ament_index_python.packages')
+    ament_pkgs.get_package_share_directory = lambda _pkg: str(PKG_ROOT)
+
+    builtin_mod = types.ModuleType('builtin_interfaces')
+    builtin_msg = types.ModuleType('builtin_interfaces.msg')
+    builtin_msg.Time = lambda sec=0, nanosec=0: (sec, nanosec)
+
+    geom_mod = types.ModuleType('geometry_msgs')
+    geom_msg = types.ModuleType('geometry_msgs.msg')
+    geom_msg.TransformStamped = object
+
+    rclpy_mod = types.ModuleType('rclpy')
+    rclpy_mod.init = lambda args=None: None
+    rclpy_mod.spin = lambda _node: None
+    rclpy_mod.try_shutdown = lambda: shutdown_calls.append(True)
+
+    rclpy_exec = types.ModuleType('rclpy.executors')
+    rclpy_exec.ExternalShutdownException = type('ExternalShutdownException', (Exception,), {})
+    rclpy_node = types.ModuleType('rclpy.node')
+    rclpy_node.Node = FakeRosNode
+    rclpy_qos = types.ModuleType('rclpy.qos')
+    rclpy_qos.QoSProfile = lambda **kw: kw
+    rclpy_qos.ReliabilityPolicy = types.SimpleNamespace(RELIABLE='reliable')
+
+    rcl_iface = types.ModuleType('rcl_interfaces')
+    rcl_iface_msg = types.ModuleType('rcl_interfaces.msg')
+    rcl_iface_msg.ParameterDescriptor = lambda **kw: kw
+
+    rosgraph = types.ModuleType('rosgraph_msgs')
+    rosgraph_msg = types.ModuleType('rosgraph_msgs.msg')
+    rosgraph_msg.Clock = object
+
+    sensor_msgs = types.ModuleType('sensor_msgs')
+    sensor_msgs_msg = types.ModuleType('sensor_msgs.msg')
+
+    class FakeCameraInfo:
+        def __init__(self):
+            self.header = types.SimpleNamespace(frame_id='', stamp=None)
+
+    sensor_msgs_msg.CameraInfo = FakeCameraInfo
+    sensor_msgs_msg.Image = object
+    sensor_msgs_msg.PointCloud2 = object
+    sensor_msgs_msg.PointField = type(
+        'PointField',
+        (),
+        {'FLOAT32': 7, 'UINT16': 4, '__init__': lambda self, **kw: None},
+    )
+
+    tf2_ros = types.ModuleType('tf2_ros')
+    tf2_ros.StaticTransformBroadcaster = object
+
+    for mod_name, mod in {
+        'carla': fake_carla,
+        'ament_index_python': ament_mod,
+        'ament_index_python.packages': ament_pkgs,
+        'builtin_interfaces': builtin_mod,
+        'builtin_interfaces.msg': builtin_msg,
+        'geometry_msgs': geom_mod,
+        'geometry_msgs.msg': geom_msg,
+        'rclpy': rclpy_mod,
+        'rclpy.executors': rclpy_exec,
+        'rclpy.node': rclpy_node,
+        'rclpy.qos': rclpy_qos,
+        'rcl_interfaces': rcl_iface,
+        'rcl_interfaces.msg': rcl_iface_msg,
+        'rosgraph_msgs': rosgraph,
+        'rosgraph_msgs.msg': rosgraph_msg,
+        'sensor_msgs': sensor_msgs,
+        'sensor_msgs.msg': sensor_msgs_msg,
+        'tf2_ros': tf2_ros,
+    }.items():
+        monkeypatch.setitem(sys.modules, mod_name, mod)
+
+    import ap1_live_simulation
+
+    monkeypatch.delitem(sys.modules, 'ap1_live_simulation.carla_perception_node', raising=False)
+    monkeypatch.delattr(ap1_live_simulation, 'carla_perception_node', raising=False)
+    try:
+        node_mod = importlib.import_module('ap1_live_simulation.carla_perception_node')
+
+        with pytest.raises(RuntimeError, match='TM port 8000'):
+            node_mod.main()
+    finally:
+        sys.modules.pop('ap1_live_simulation.carla_perception_node', None)
+        if hasattr(ap1_live_simulation, 'carla_perception_node'):
+            delattr(ap1_live_simulation, 'carla_perception_node')
+
+    # Ego (100), camera (101), and LiDAR (102) were spawned before TM failed.
+    assert [a.id for a in spawned_actors] == [100, 101, 102]
+    # Both sensors must be stopped before destruction.
+    assert spawned_actors[1].stopped and spawned_actors[2].stopped
+    # All three spawned actors must be destroyed in one batch.
+    assert len(destroyed_batches) == 1
+    assert set(destroyed_batches[0]) == {('destroy', 100), ('destroy', 101), ('destroy', 102)}
+    # Partially constructed ROS node destroyed and rclpy cleanly shut down.
+    assert len(destroyed_nodes) == 1
+    assert shutdown_calls == [True]
+

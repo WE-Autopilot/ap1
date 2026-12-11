@@ -94,6 +94,25 @@ class CarlaPerceptionNode(Node):
     def __init__(self) -> None:
         super().__init__('carla_perception_node')
 
+        self._carla = None
+        self._client = None
+        self._spawned_ego = False
+        self._ego = None
+        self._sensors = []
+        self._npc_vehicles = []
+        self._npc_walkers = []
+        self._walker_controllers = []
+
+        try:
+            self._init_node()
+        except BaseException:
+            try:
+                self.cleanup_carla()
+            finally:
+                self.destroy_node()
+            raise
+
+    def _init_node(self) -> None:
         # Import carla lazily inside the node so pure-Python modules stay testable without it.
         import carla  # type: ignore[import-not-found]
         self._carla = carla
@@ -175,12 +194,7 @@ class CarlaPerceptionNode(Node):
             f'(map={self._world.get_map().name})'
         )
 
-        self._spawned_ego = False
         self._ego = self._find_or_spawn_ego()
-        self._sensors = []
-        self._npc_vehicles = []
-        self._npc_walkers = []
-        self._walker_controllers = []
         if self._camera_cfg is not None:
             self._attach_camera(self._camera_cfg)
         if self._lidar_cfg is not None:
@@ -219,6 +233,7 @@ class CarlaPerceptionNode(Node):
         spawns = self._world.get_map().get_spawn_points()
         spawn = spawns[self._spawn_idx % len(spawns)]
         ego = self._world.spawn_actor(bp, spawn)
+        self._ego = ego
         self._spawned_ego = True
         self.get_logger().info(f'Spawned ego "{self._role_name}" ({self._vehicle_bp}, id={ego.id})')
         return ego
@@ -245,8 +260,8 @@ class CarlaPerceptionNode(Node):
                     bp.set_attribute('color', rng.choice(bp.get_attribute('color').recommended_values))
                 actor = self._world.try_spawn_actor(bp, tf)
                 if actor is not None:
-                    actor.set_autopilot(True, tm.get_port())
                     self._npc_vehicles.append(actor)
+                    actor.set_autopilot(True, tm.get_port())
 
         if self._npc_walkers_n > 0:
             walker_bps = list(self._bp_lib.filter('walker.pedestrian.*'))
@@ -290,8 +305,8 @@ class CarlaPerceptionNode(Node):
             bp.set_attribute(key, value)
         mount = require_mount(self._mounts, cfg.mount_frame)
         cam = self._world.spawn_actor(bp, _carla_transform(self._carla, mount), attach_to=self._ego)
-        cam.listen(self._on_camera)
         self._sensors.append(cam)
+        cam.listen(self._on_camera)
         self.get_logger().info(
             f'Camera "{cfg.name}": {cfg.width}x{cfg.height} @ {cfg.rate_hz:g} Hz, '
             f'HFOV={cfg.fov_deg:g} deg -> {cfg.image_topic} ({cfg.optical_frame})'
@@ -303,8 +318,8 @@ class CarlaPerceptionNode(Node):
             bp.set_attribute(key, value)
         mount = require_mount(self._mounts, cfg.frame_id)
         lidar = self._world.spawn_actor(bp, _carla_transform(self._carla, mount), attach_to=self._ego)
-        lidar.listen(self._on_lidar)
         self._sensors.append(lidar)
+        lidar.listen(self._on_lidar)
         self.get_logger().info(
             f'LiDAR "{cfg.name}": {cfg.beam_count} beams [{cfg.lower_deg:g}, {cfg.upper_deg:g}] deg '
             f'@ {cfg.rotation_hz:g} Hz -> {cfg.output_topic} ({cfg.frame_id})'
@@ -410,10 +425,11 @@ class CarlaPerceptionNode(Node):
 
     def cleanup_carla(self) -> None:
         """Stop and destroy spawned CARLA sensors, optional NPC traffic, and ego."""
-        try:
-            self._client.set_timeout(3.0)
-        except Exception:
-            pass
+        if self._client is not None:
+            try:
+                self._client.set_timeout(3.0)
+            except Exception:
+                pass
         for sensor in self._sensors:
             try:
                 sensor.stop()
@@ -430,9 +446,14 @@ class CarlaPerceptionNode(Node):
             + [w.id for w in self._npc_walkers]
             + [v.id for v in self._npc_vehicles]
         )
-        if self._spawned_ego:
+        if self._spawned_ego and self._ego is not None:
             actor_ids.append(self._ego.id)
-        if actor_ids:
+        self._sensors.clear()
+        self._walker_controllers.clear()
+        self._npc_walkers.clear()
+        self._npc_vehicles.clear()
+        self._spawned_ego = False
+        if actor_ids and self._client is not None and self._carla is not None:
             try:
                 self._client.apply_batch([self._carla.command.DestroyActor(i) for i in actor_ids])
             except Exception as exc:
@@ -441,17 +462,19 @@ class CarlaPerceptionNode(Node):
 
 def main(args=None) -> None:
     rclpy.init(args=args)
-    node = CarlaPerceptionNode()
+    node = None
     try:
+        node = CarlaPerceptionNode()
         rclpy.spin(node)
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
-        try:
-            node.cleanup_carla()
-        except KeyboardInterrupt:
-            pass
-        node.destroy_node()
+        if node is not None:
+            try:
+                node.cleanup_carla()
+            except KeyboardInterrupt:
+                pass
+            node.destroy_node()
         rclpy.try_shutdown()
 
 

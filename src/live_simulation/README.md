@@ -57,7 +57,7 @@ and replace `[est]` with the measurement source.
 
 1. **Start CARLA 0.9.16 on your host** (headless or windowed, listening on port `2000`):
    ```bash
-   /home/tygo/CARLA_0.9.16/CarlaUE4.sh -RenderOffScreen
+   /path/to/CARLA_0.9.16/CarlaUE4.sh -RenderOffScreen
    ```
 2. **Build the standalone `live-simulation` image once** (from repo root):
    ```bash
