@@ -3,9 +3,11 @@ import importlib
 import os
 import pathlib
 
+import numpy as np
 import pytest
 
 from ap1_mapping.map_generation import map_bag
+from ap1_mapping.simulation.common.carla_frames import quat_from_rpy, rot_matrix
 from ap1_mapping.simulation.common import sensor_config
 
 SRC = pathlib.Path(__file__).resolve().parents[1]   # src/mapping, the package source
@@ -126,3 +128,34 @@ def test_maps_root_needs_ap1_maps(monkeypatch):
     finally:
         monkeypatch.undo()
         importlib.reload(map_bag)
+
+
+
+def test_anchor_map_moves_map_to_base_link_at_start(tmp_path):
+    def pose(xyz, rpy_deg):
+        T = np.eye(4)
+        T[:3, :3], T[:3, 3] = rot_matrix(quat_from_rpy(*np.radians(rpy_deg))), xyz
+        return T
+
+    def move(T, pts):
+        return pts @ T[:3, :3].T + T[:3, 3]
+
+    res = tmp_path / 'results'
+    (res / 'map').mkdir(parents=True)
+    (tmp_path / 'mounts.yaml').write_text('lidar_link: {xyz: [0.3, 0.0, 2.5], rpy: [0.0, 1.0, 0.0]}\n')
+    mount = pose([0.3, 0.0, 2.5], [0.0, 1.0, 0.0])
+    base0, base1 = pose([10, 5, 1], [0.7, -0.5, 30]), pose([-3, 9, 1.4], [0.2, 0.3, 210])   # in the world
+    map_world = np.linalg.inv(pose((base0 @ mount)[:3, 3], [0, 0, 30.2]))   # LIO-SAM: at the lidar, levelled
+    (res / 'lio_sam_optimized_trajectory.tum').write_text(
+        ''.join(f'{i} {map_bag.tum_fields(map_world @ b @ mount)}\n' for i, b in enumerate((base0, base1))))
+    world_pts = np.array([[1.0, 2.0, 3.0], [-15.0, 4.0, 0.5], [7.0, -9.0, -1.0]])
+    header = b'FIELDS x y z intensity\nDATA binary\n'
+    cloud = np.hstack([move(map_world, world_pts), np.zeros((3, 1))]).astype('<f4')
+    (res / 'map' / 'GlobalMap.pcd').write_bytes(header + cloud.tobytes())
+
+    map_bag.anchor_map(tmp_path)
+    pts = np.frombuffer((res / 'map' / 'GlobalMap.pcd').read_bytes(), '<f4', offset=len(header)).reshape(-1, 4)
+    assert np.allclose(pts[:, :3], move(np.linalg.inv(base0), world_pts), atol=1e-4)
+    rows = [map_bag.tum_pose(r.split()[1:]) for r in (res / 'lio_sam_optimized_trajectory.tum').read_text().splitlines()]
+    assert np.allclose(rows[0], np.eye(4), atol=1e-6)                       # base_link, at the origin
+    assert np.allclose(rows[1], np.linalg.inv(base0) @ base1, atol=1e-6)

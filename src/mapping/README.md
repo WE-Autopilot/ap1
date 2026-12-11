@@ -100,7 +100,11 @@ to match.
 
 ## What you get
 
-Each run gets its own folder in the repo's `maps/`, `<date>_<time>_<map>/`:
+Each run gets its own folder in the repo's `maps/`, `<date>_<time>_<map>/`.
+The `.pcd` maps and LIO-SAM `.tum` trajectories are in base_link's frame at
+t=0, tilt and heading included (`map_bag` moves them there from LIO-SAM's frame,
+which starts at the lidar, levelled by the IMU), and the trajectories are
+base_link poses.
 
 | File | What it is |
 |---|---|
