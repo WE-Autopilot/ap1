@@ -429,8 +429,8 @@ def parse_args(argv=None):
     p.add_argument('--mapping-ground-truth', type=pathlib.Path,
                    help='override the mapping ground truth (.tum) that sets the map origin')
     p.add_argument('--rate', type=float, default=1.0, help='playback rate (default 1.0; keep it for NF-07)')
-    p.add_argument('--play-delay', type=float, default=10.0,
-                   help='seconds to wait for the map to load before playing (default 10)')
+    p.add_argument('--play-delay', type=float, default=25.0,
+                   help='seconds to wait for the map to load before playing (default 25; the Town07 map takes ~19 s)')
     p.add_argument('--out', type=pathlib.Path, default=bags / 'ndt_tests',
                    help=f'parent folder for test runs (default {bags / "ndt_tests"})')
     p.add_argument('--score-only', type=pathlib.Path, metavar='TEST_DIR',

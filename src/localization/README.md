@@ -43,7 +43,7 @@ ros2 run ap1_localization ndt_bag_test \
   first pose is where the map frame sits in CARLA's world). `--pointcloud-map` and
   `--mapping-ground-truth` override either one.
 
-It waits 10 s for the map to load (`--play-delay`), plays the bag at 1x (`--rate`,
+It waits 25 s for the map to load (`--play-delay`; the 229 MB Town07 map takes about 19 s, and scans that arrive earlier get dropped), plays the bag at 1x (`--rate`,
 keep 1.0 when checking the rate), stops a few seconds after the bag ends, then
 prints the summary. It plays only the topics localization uses: the bag's
 `/ground_truth/tf` (`carla_map → base_link`) is left out, because Foxglove reads

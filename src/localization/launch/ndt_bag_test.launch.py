@@ -78,7 +78,7 @@ def generate_launch_description():
         DeclareLaunchArgument('output', description='Results bag folder to create (must not exist)'),
         DeclareLaunchArgument('rate', default_value='1.0',
                               description='Playback rate. Keep 1.0 when measuring the pose rate.'),
-        DeclareLaunchArgument('play_delay_s', default_value='10.0',
+        DeclareLaunchArgument('play_delay_s', default_value='25.0',
                               description='Wall time to wait for the map to load and NDT to activate'),
         DeclareLaunchArgument('settle_s', default_value='3.0',
                               description='Wall time to keep recording after the bag ends'),
