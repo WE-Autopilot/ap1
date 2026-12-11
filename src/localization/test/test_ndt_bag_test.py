@@ -89,6 +89,16 @@ def test_lateral_offset_fails_nf003():
     assert not summary['checks']['NF-003 xy p95 <= 0.5 m']
 
 
+def test_aligned_error_removes_a_rotated_map():
+    gt = circle_drive(np.arange(0, 30, 0.01))
+    est = circle_drive(np.arange(0.05, 29.9, 0.1))
+    tilted = [ORIGIN[0] + 1.0, ORIGIN[1] - 0.5, ORIGIN[2], *yaw_quat(np.array(0.7 + math.radians(2))).tolist()]
+    summary, _ = nbt.score_arrays(from_world(est, tilted), gt, ORIGIN)   # map placed 2 deg and ~1 m off
+    assert summary['error']['xy_p95_m'] > 1.0
+    assert summary['aligned']['xy_p95_m'] < 0.01
+    assert abs(summary['aligned']['fit_yaw_deg']) == pytest.approx(2.0, abs=0.05)
+
+
 def test_rate_stats_counts_gaps():
     times = np.concatenate([np.arange(0, 5, 0.1), np.arange(5.5, 10, 0.1)])
     stats = nbt.rate_stats(times)

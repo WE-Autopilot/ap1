@@ -76,6 +76,11 @@ To rescore a run (after changing the scoring) without replaying:
 - Errors are measured in CARLA's world frame using the same mapping origin the relay
   seeds from, with **no alignment**, so constant offsets count as error. If evo is
   installed, the summary also has `evo_ape` with and without `--align` as a cross-check.
+- **After best fit** is the error left once the estimate is rotated and shifted to
+  best match the truth, plus that rotation and shift. It's a diagnostic, not NF-003.
+  If it's small while the main error is big, NDT is matching the map fine and the map
+  sits slightly wrong in CARLA's world: the fit's yaw, tilt and shift say by how much.
+  If it's still big, the map itself is bent (LIO-SAM drift).
 
 The scoring lives in `scripts/ndt_bag_test.py` (`score()`) until ML-24's trajectory
 eval can score a pose topic. Its maths is tested without ROS:

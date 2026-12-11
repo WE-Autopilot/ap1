@@ -31,6 +31,11 @@ score() should call it instead. Poses are compared in CARLA's world frame using 
 same mapping origin the TF relay seeds from, with no extra alignment, so a constant
 offset shows up as error (evo's --align would hide it). If evo is installed, its
 evo_ape numbers with and without --align are added to the summary as a cross-check.
+
+The summary also shows the error after the best rigid fit (rotation + shift) of the
+estimate onto the truth, and that fit itself. It's a diagnostic, not the requirement:
+if the aligned error is small, NDT matches the map and the map is just placed wrong
+in CARLA's world (map origin, tilt or heading); the fit says by how much.
 """
 import argparse
 import datetime
@@ -249,6 +254,37 @@ def error_stats(est_world, gt):
     }
 
 
+def rigid_fit(src, dst):
+    """Rotation R and shift t that best map points src [n, 3] onto dst [n, 3] (Umeyama, no scale)."""
+    mu_s, mu_d = src.mean(axis=0), dst.mean(axis=0)
+    u, _, vt = np.linalg.svd((src - mu_s).T @ (dst - mu_d))
+    d = np.diag([1.0, 1.0, np.sign(np.linalg.det(vt.T @ u.T))])
+    r = vt.T @ d @ u.T
+    return r, mu_d - r @ mu_s
+
+
+def aligned_stats(est_world, gt):
+    """Error left after the best rigid fit of the estimate onto the truth, and the fit."""
+    mask, gt_pos, _ = associate(est_world, gt)
+    if mask.sum() < 3:
+        return {'matched': int(mask.sum())}
+    est = est_world[mask, 1:4]
+    r, t = rigid_fit(est, gt_pos)
+    d = est @ r.T + t - gt_pos
+    xy = np.hypot(d[:, 0], d[:, 1])
+    err3 = np.linalg.norm(d, axis=1)
+    return {
+        'matched': int(mask.sum()),
+        'xy_p95_m': float(np.percentile(xy, 95)),
+        'xy_rmse_m': float(np.sqrt(np.mean(xy ** 2))),
+        'xy_max_m': float(xy.max()),
+        '3d_rmse_m': float(np.sqrt(np.mean(err3 ** 2))),
+        'fit_yaw_deg': float(np.degrees(np.arctan2(r[1, 0], r[0, 0]))),
+        'fit_tilt_deg': float(np.degrees(np.arccos(np.clip(r[2, 2], -1.0, 1.0)))),
+        'fit_shift_at_mean_m': [float(v) for v in (gt_pos.mean(axis=0) - est.mean(axis=0))],
+    }
+
+
 def score_arrays(est_map, gt, origin):
     """Every number in the summary, from the estimate (map frame), ground truth and the mapping origin."""
     summary = {'rate': rate_stats(est_map[:, 0])}
@@ -259,6 +295,7 @@ def score_arrays(est_map, gt, origin):
         summary['covered_s'] = float(est_map[-1, 0] - est_map[0, 0])
     est_world = to_world(est_map, origin) if len(est_map) else est_map
     summary['error'] = error_stats(est_world, gt) if len(est_map) and len(gt) else {'matched': 0}
+    summary['aligned'] = aligned_stats(est_world, gt) if len(est_map) and len(gt) else {'matched': 0}
     err, rate = summary['error'], summary['rate']
     summary['checks'] = {
         'NF-003 xy p95 <= 0.5 m': bool(err.get('matched') and err['xy_p95_m'] <= MAX_P95_XY_M),
@@ -341,6 +378,15 @@ def format_summary(summary, inputs):
                   f'3D err:         p95 {e["3d_p95_m"]:.3f} m, RMSE {e["3d_rmse_m"]:.3f} m',
                   f'Mean offset:    x {ox:+.3f}  y {oy:+.3f}  z {oz:+.3f} m (estimate - truth)',
                   f'Yaw err:        p95 {e["yaw_p95_deg"]:.2f} deg, max {e["yaw_max_deg"]:.2f} deg']
+        a = summary.get('aligned', {})
+        if a.get('matched', 0) >= 3:
+            sx, sy, sz = a['fit_shift_at_mean_m']
+            lines += ['',
+                      f'After best fit: horizontal p95 {a["xy_p95_m"]:.3f} m, RMSE {a["xy_rmse_m"]:.3f} m, '
+                      f'max {a["xy_max_m"]:.3f} m; 3D RMSE {a["3d_rmse_m"]:.3f} m',
+                      f'  fit: yaw {a["fit_yaw_deg"]:+.2f} deg, tilt {a["fit_tilt_deg"]:.2f} deg, '
+                      f'shift x {sx:+.2f}  y {sy:+.2f}  z {sz:+.2f} m',
+                      '  (diagnostic, not NF-003: small here but big above = map placed wrong in the world)']
         if e['xy_mean_m'] > 20.0:
             lines.append('  !! error is tens of metres: check the map and the bag are from the same CARLA town')
     else:
