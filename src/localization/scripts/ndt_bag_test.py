@@ -312,14 +312,16 @@ def write_tum(path, traj):
 
 def evo_crosscheck(test_dir):
     """evo_ape on the TUM files with and without --align, if evo is installed."""
-    if not shutil.which('evo_ape'):
+    # pip install --user puts evo in ~/.local/bin, which often isn't on PATH
+    evo = shutil.which('evo_ape') or shutil.which('evo_ape', path=str(pathlib.Path.home() / '.local' / 'bin'))
+    if not evo:
         return '(evo not installed: pip install evo for the evo_ape cross-check)'
     out = []
     for extra in ([], ['--align']):
-        cmd = ['evo_ape', 'tum', str(test_dir / 'ground_truth.tum'), str(test_dir / 'estimate_world.tum'),
+        cmd = [evo, 'tum', str(test_dir / 'ground_truth.tum'), str(test_dir / 'estimate_world.tum'),
                '--t_max_diff', '0.05', *extra]
         result = subprocess.run(cmd, capture_output=True, text=True)
-        out.append('$ ' + ' '.join(cmd[:2] + ['ground_truth.tum', 'estimate_world.tum'] + cmd[4:]))
+        out.append('$ ' + ' '.join(['evo_ape', 'tum'] + ['ground_truth.tum', 'estimate_world.tum'] + cmd[4:]))
         text = (result.stdout or result.stderr).strip().splitlines()
         out.append('\n'.join(line for line in text if 'Initialized new' not in line))
     return '\n'.join(out)
