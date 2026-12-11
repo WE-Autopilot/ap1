@@ -1,0 +1,40 @@
+# Front RGB camera config for live CARLA simulation.
+#
+# Sources:
+#   [datasheet] e-con Systems See3CAM_24CUG (onsemi AR0234CS USB3 global shutter)
+#               https://www.e-consystems.com/industrial-cameras/ar0234-usb3-global-shutter-camera.asp
+#   [arch]      AP1.26 Perception Architecture (Notion)
+#   [ICD]       AP1.26 ICD & Frames & Transforms (Notion)
+#
+# Swap lenses or resolutions by editing this file (or passing another YAML via
+# `camera_config:=...` at launch) — no image rebuild required.
+
+name: e-con Systems See3CAM_24CUG (AR0234)
+version: 1
+
+topics:
+  image: /sensing/camera/front/image_raw        # [ICD]
+  camera_info: /sensing/camera/front/camera_info  # [ICD]
+
+# Frame names follow AP1.26 Frames & Transforms:
+#   base_link -> camera_link (from mounts.yaml) -> camera_link_optical (REP 103 optical frame)
+mount_frame: camera_link                        # [ICD] key in mounts.yaml
+optical_frame: camera_link_optical              # [ICD] header.frame_id of Image & CameraInfo
+
+# [arch] 1920x1080 FHD mode (AR0234 native 1920x1200). road_seg_node resizes
+# 1920x1080 -> 768x432 -> padded 768x448.
+width: 1920                                     # [datasheet][arch]
+height: 1080                                    # [datasheet][arch]
+
+# [arch] 20 Hz capture (camera supports up to 60 fps @ 1080p); keeps max frame
+# age <= 50 ms for the 10 Hz perception pipeline.
+rate_hz: 20.0                                   # [arch]
+
+# [datasheet] Standard 3.0 mm F/2.8 M12 lens: 104.6 deg HFOV (128.2 deg DFOV).
+# CARLA sensor.camera.rgb `fov` is horizontal FOV in degrees; K and P in
+# CameraInfo are computed from (width, height, fov_deg) for a zero-distortion pinhole.
+fov_deg: 104.6                                  # [datasheet]
+
+# Strip CARLA's unused alpha channel (BGRA -> bgr8) to cut DDS bandwidth by 25%
+# and match OpenCV / cv_bridge directly. Set to bgra8 to skip the copy.
+encoding: bgr8

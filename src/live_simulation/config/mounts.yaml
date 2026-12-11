@@ -1,0 +1,31 @@
+# Where each sensor sits on the kart, relative to base_link.
+#
+# Same schema as ap1_mapping's simulation/config/mounts.yaml so sensor poses
+# stay compatible across live simulation, offline mapping bags, perception
+# sensor association, and the build team's CAD handoff.
+#
+# ROS axes (REP 103): x forward, y left, z up, in metres; roll, pitch, yaw in degrees.
+# Official AP1.26 TF tree (Notion: Frames & Transforms):
+#   base_link
+#    ├── lidar_link
+#    ├── imu_link
+#    └── camera_link
+#         └── camera_link_optical   (fixed REP 103 optical rotation published automatically)
+#
+# Sources:
+#   [est]  estimate; replace with build-team / CAD numbers when measured
+#
+# [est] base_link is taken to be the CARLA ego vehicle's origin until the team
+# locks down the exact base_link origin on the kart.
+
+lidar_link:
+  xyz: [0.0, 0.0, 2.5]      # [est] roof-mounted (ICD), centred, 2.5 m up (matches M&L mounts.yaml)
+  rpy: [0.0, 0.0, 0.0]      # [est] mounted level, facing forward
+
+imu_link:
+  xyz: [0.0, 0.0, 1.5]      # [est] centred, 1.5 m up (matches M&L mounts.yaml)
+  rpy: [0.0, 0.0, 0.0]      # [est] mounted level, axes aligned with kart
+
+camera_link:
+  xyz: [0.25, 0.0, 2.35]    # [est] front-roof, 0.25 m forward and 0.15 m below lidar_link
+  rpy: [0.0, 0.0, 0.0]      # [est] level, facing forward (positive pitch tilts downward in ROS)

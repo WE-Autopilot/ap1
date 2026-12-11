@@ -1,0 +1,196 @@
+{
+  "configById": {
+    "Tab!main": {
+      "activeTabIdx": 0,
+      "tabs": [
+        {
+          "title": "Perception",
+          "layout": {
+            "first": {
+              "first": "Image!front_cam",
+              "second": "Image!road_seg",
+              "direction": "column",
+              "splitPercentage": 55
+            },
+            "second": "3D!scene",
+            "direction": "row",
+            "splitPercentage": 48
+          }
+        },
+        {
+          "title": "Graph & Detections",
+          "layout": {
+            "first": "TopicGraph!graph",
+            "second": "RawMessages!yolo_raw",
+            "direction": "row",
+            "splitPercentage": 60
+          }
+        }
+      ]
+    },
+    "Image!front_cam": {
+      "cameraState": {
+        "distance": 20,
+        "perspective": true,
+        "phi": 60,
+        "target": [0, 0, 0],
+        "targetOffset": [0, 0, 0],
+        "targetOrientation": [0, 0, 0, 1],
+        "thetaOffset": 45,
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "scene": {},
+      "transforms": {},
+      "topics": {
+        "/sensing/lidar/pointcloud": {
+          "visible": false
+        }
+      },
+      "layers": {},
+      "publish": {
+        "type": "point",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {
+        "imageTopic": "/sensing/camera/front/image_raw",
+        "calibrationTopic": "/sensing/camera/front/camera_info",
+        "synchronize": false,
+        "annotations": {
+          "/studio_script/objects_2d_annotations": {
+            "visible": true
+          },
+          "/ap1/perception/objects_2d_annotations": {
+            "visible": true
+          }
+        }
+      }
+    },
+    "Image!road_seg": {
+      "cameraState": {
+        "distance": 20,
+        "perspective": true,
+        "phi": 60,
+        "target": [0, 0, 0],
+        "targetOffset": [0, 0, 0],
+        "targetOrientation": [0, 0, 0, 1],
+        "thetaOffset": 45,
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "scene": {},
+      "transforms": {},
+      "topics": {},
+      "layers": {},
+      "imageMode": {
+        "imageTopic": "/ap1/perception/road_seg/class_map",
+        "calibrationTopic": "/ap1/perception/road_seg/camera_info",
+        "synchronize": false,
+        "colorMode": "colormap",
+        "colorMap": "turbo",
+        "minValue": 0,
+        "maxValue": 18
+      }
+    },
+    "3D!scene": {
+      "cameraState": {
+        "perspective": true,
+        "distance": 28,
+        "phi": 58,
+        "thetaOffset": -75,
+        "targetOffset": [8, 0, 0],
+        "target": [0, 0, 0],
+        "targetOrientation": [0, 0, 0, 1],
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "followTf": "base_link",
+      "scene": {
+        "transforms": {
+          "showLabel": true,
+          "editable": false,
+          "axisScale": 0.6
+        }
+      },
+      "transforms": {},
+      "topics": {
+        "/sensing/lidar/pointcloud": {
+          "visible": true,
+          "colorField": "z",
+          "colorMode": "colormap",
+          "colorMap": "turbo",
+          "pointSize": 3
+        },
+        "/ap1/perception/pointcloud/ground": {
+          "visible": true,
+          "colorMode": "flat",
+          "flatColor": "#3ddc84ff",
+          "pointSize": 2
+        },
+        "/ap1/perception/pointcloud/non_ground": {
+          "visible": true,
+          "colorMode": "flat",
+          "flatColor": "#ff5252ff",
+          "pointSize": 4
+        },
+        "/sensing/camera/front/camera_info": {
+          "visible": true,
+          "distance": 2.0,
+          "planarProjectionFactor": 0
+        },
+        "/ground_truth/markers": {
+          "visible": true
+        }
+      },
+      "layers": {
+        "grid": {
+          "visible": true,
+          "frameLocked": true,
+          "label": "Grid",
+          "instanceId": "grid",
+          "layerId": "foxglove.Grid",
+          "size": 60,
+          "divisions": 60,
+          "lineWidth": 1,
+          "color": "#248eff55",
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0]
+        }
+      },
+      "imageMode": {}
+    },
+    "TopicGraph!graph": {
+      "topicDisplayMode": "SUBSCRIBED"
+    },
+    "RawMessages!yolo_raw": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/ap1/perception/objects_2d",
+      "expansion": "all"
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {
+    "yolo-2d-annotations": {
+      "name": "yolo_2d_to_annotations",
+      "sourceCode": "import { Input, Message } from \"./types\";\n\nexport const inputs = [\"/ap1/perception/objects_2d\"];\nexport const output = \"/studio_script/objects_2d_annotations\";\n\ntype Color = { r: number; g: number; b: number; a: number };\n\nconst CLASS_COLORS: Record<string, Color> = {\n  pedestrian: { r: 1.0, g: 0.25, b: 0.25, a: 1.0 },\n  \"sign.stop\": { r: 1.0, g: 0.65, b: 0.0, a: 1.0 },\n  vehicle: { r: 0.2, g: 0.9, b: 0.35, a: 1.0 },\n};\nconst DEFAULT_COLOR: Color = { r: 0.2, g: 0.85, b: 1.0, a: 1.0 };\n\nexport default function script(\n  event: Input<\"/ap1/perception/objects_2d\">\n): Message<\"foxglove.ImageAnnotations\"> {\n  const msg: any = event.message;\n  const rawStamp = msg.header?.stamp ?? { sec: 0, nsec: 0 };\n  const timestamp = {\n    sec: rawStamp.sec ?? 0,\n    nsec: rawStamp.nsec ?? rawStamp.nanosec ?? 0,\n  };\n\n  const points: any[] = [];\n  const texts: any[] = [];\n\n  for (const det of msg.detections ?? []) {\n    const cx = det.bbox?.center?.position?.x ?? det.bbox?.center?.x ?? 0;\n    const cy = det.bbox?.center?.position?.y ?? det.bbox?.center?.y ?? 0;\n    const w = det.bbox?.size_x ?? 0;\n    const h = det.bbox?.size_y ?? 0;\n    const x0 = cx - w / 2;\n    const y0 = cy - h / 2;\n    const x1 = cx + w / 2;\n    const y1 = cy + h / 2;\n\n    const hyp = det.results?.[0]?.hypothesis;\n    const cls: string = hyp?.class_id ?? \"unknown\";\n    const score: number | undefined = hyp?.score;\n    const color = CLASS_COLORS[cls] ?? DEFAULT_COLOR;\n    const label = score !== undefined ? `${cls} ${score.toFixed(2)}` : cls;\n\n    points.push({\n      timestamp,\n      type: 2, // LINE_LOOP\n      points: [\n        { x: x0, y: y0 },\n        { x: x1, y: y0 },\n        { x: x1, y: y1 },\n        { x: x0, y: y1 },\n      ],\n      outline_color: color,\n      outline_colors: [],\n      fill_color: { r: color.r, g: color.g, b: color.b, a: 0.12 },\n      thickness: 2,\n    });\n\n    texts.push({\n      timestamp,\n      position: { x: x0, y: Math.max(16, y0 - 4) },\n      text: label,\n      font_size: 16,\n      text_color: { r: 1.0, g: 1.0, b: 1.0, a: 1.0 },\n      background_color: { r: 0.0, g: 0.0, b: 0.0, a: 0.65 },\n    });\n  }\n\n  return {\n    timestamp,\n    circles: [],\n    points,\n    texts,\n  };\n}\n"
+    }
+  },
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": "Tab!main"
+}

@@ -63,6 +63,28 @@ services:
       ros2 run ap1_control control_node
       /opt/ap1/share/ap1_control/config/control_node_cfg.csv
 
+  #################### LIVE SIMULATION ####################
+  # Standalone CARLA -> ROS 2 sensor bridge (camera + LiDAR + /tf_static).
+  # Runs alongside perception/planning/control containers over host networking;
+  # connects to an external CARLA 0.9.16 server on CARLA_HOST (default localhost:2000).
+  # Config YAML folder is mounted read-only so sensor/mount edits need no rebuild.
+  live-simulation: &live-simulation
+    <<: *ros
+    profiles: [live-simulation]
+    image: ${AP1_REGISTRY:-ghcr.io/we-autopilot/ap1}/live-simulation:carla${AP1_TAG_SUFFIX:-}
+    platform: linux/amd64
+    restart: "no"
+    environment:
+      - FASTDDS_BUILTIN_TRANSPORTS=${FASTDDS_BUILTIN_TRANSPORTS:-UDPv4}
+      - ROS_DOMAIN_ID
+      - RMW_IMPLEMENTATION
+      - ROS_AUTOMATIC_DISCOVERY_RANGE=${ROS_AUTOMATIC_DISCOVERY_RANGE:-LOCALHOST}
+      - CARLA_HOST=${CARLA_HOST:-localhost}
+    volumes:
+      - ../src/live_simulation/config:/opt/ap1/share/ap1_live_simulation/config:ro
+    command: >
+      ros2 launch ap1_live_simulation live_simulation.launch.py
+
   #################### ALL MODULES ####################
   # Every module from one image (all-deploy in docker-bake.hcl), one container
   # per module, so each restarts and logs on its own while sharing one build of

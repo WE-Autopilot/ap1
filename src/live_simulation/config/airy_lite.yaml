@@ -1,0 +1,29 @@
+# RoboSense Airy Lite LiDAR config for live CARLA simulation.
+#
+# Kept schema-compatible with M&L's simulation/config/airy_lite.yaml so sensor
+# specs can later be unified in one shared folder with zero format churn.
+#
+# Sources:
+#   [manual]    Airy Lite product manual
+#               https://robosense-robotics.github.io/product-manual/en/AiryLite/
+#   [ICD]       AP1.26 ICD & Frames & Transforms (Notion)
+
+name: RoboSense Airy Lite
+version: 1
+
+topics:
+  output: /sensing/lidar/pointcloud             # [ICD]
+
+frame_id: lidar_link                            # [ICD] key in mounts.yaml
+rotation_hz: 10.0                               # [manual] 10 Hz full 360 deg sweeps
+
+beams:
+  count: 24                                     # [manual] evenly spaced beams, ring 0 = bottom
+  lower_deg: -11.5                              # [manual] vertical FOV -11.5 to +33.5 deg
+  upper_deg: 33.5                               # [manual]
+
+min_range_m: 0.1                                # [manual] blind zone
+max_range_m: 40.0                               # [manual] max range at 10% reflectivity (central beams)
+horizontal_fov_deg: [-180.0, 180.0]             # [manual] full 360 deg
+azimuth_resolution_deg: 0.6                     # [manual]
+intensity_scale: 255.0                          # scale CARLA 0-1 intensity to Airy's 0-255 range

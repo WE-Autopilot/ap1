@@ -184,6 +184,70 @@ target "control-dev" {
   tags = ["${AP1_REGISTRY}/control:cpu-dev"]
 }
 
+##################### live simulation #####################
+// Standalone CARLA live-simulation container (runs alongside perception/planning/control
+// dev containers over host DDS, never included in all-deploy or car deploy images).
+// The carla Python client only ships linux/amd64 wheels, so every stage is pinned to
+// linux/amd64 starting from its own base (base-cpu is a matrix target and cannot be inherited).
+
+target "base-cpu-amd64" {
+  context    = "."
+  dockerfile = "docker/base.Dockerfile"
+  target     = "base"
+  platforms  = ["linux/amd64"]
+  args = {
+    GENERIC_IMAGE = "ubuntu:24.04"
+    AP1_GPU       = "0"
+    ROS_DISTRO    = ROS_DISTRO
+  }
+  tags = ["${AP1_REGISTRY}/base:${ROS_DISTRO}-cpu-amd64"]
+}
+
+target "live-simulation-source" {
+  context    = "."
+  dockerfile = "docker/live_simulation.Dockerfile"
+  target     = "source"
+  platforms  = ["linux/amd64"]
+  contexts   = { base = "target:base-cpu-amd64" }
+}
+
+target "live-simulation-deps" {
+  context    = "."
+  dockerfile = "docker/live_simulation.Dockerfile"
+  target     = "dependencies"
+  platforms  = ["linux/amd64"]
+  contexts   = { base = "target:base-cpu-amd64" }
+}
+
+// Runnable live simulation container: launches carla_perception_node against host CARLA
+target "live-simulation" {
+  context    = "."
+  dockerfile = "docker/base.Dockerfile"
+  target     = "deploy"
+  platforms  = ["linux/amd64"]
+  contexts = {
+    "module-source" = "target:live-simulation-source"
+    "module-deps"   = "target:live-simulation-deps"
+  }
+  tags = compact([
+    "${AP1_REGISTRY}/live-simulation:carla",
+    notequal(GIT_SHA, "") ? "${AP1_REGISTRY}/live-simulation:carla-${GIT_SHA}" : "",
+  ])
+}
+
+// Dev container for iterating on src/live_simulation without rebuilding the image
+target "live-simulation-dev" {
+  context    = "."
+  dockerfile = "docker/base.Dockerfile"
+  target     = "develop"
+  platforms  = ["linux/amd64"]
+  contexts = {
+    "module-source" = "target:live-simulation-source"
+    "module-deps"   = "target:live-simulation-deps"
+  }
+  tags = ["${AP1_REGISTRY}/live-simulation:carla-dev"]
+}
+
 ######################### all modules #########################
 // Every module in one image. all.Dockerfile merges the module source stages.
 // The module dependencies stages are stacked instead: each one is built with
