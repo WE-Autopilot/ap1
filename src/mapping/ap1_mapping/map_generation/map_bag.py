@@ -21,6 +21,10 @@ map_bag.py · Map ANY recorded bag (CARLA or kart) with LIO-SAM.
 How it works:
 - Sensor mounts come from --mounts: the launch file publishes them on
   /tf_static and the bag's own /tf_static isn't played.
+- LIO-SAM starts its map at the lidar, levelled by the IMU; anchor_map() then
+  moves the .pcd files and LIO-SAM's .tum trajectories so their frame is
+  base_link at t=0 (its tilt and heading included). The trajectories become
+  base_link poses, like the ground truth's.
 - Ground truth is compared only if the bag has /ground_truth/odometry
   (CARLA bags do, kart bags don't).
 """
@@ -33,10 +37,12 @@ import shutil
 import subprocess
 import sys
 
+import numpy as np
 import yaml
 
 from ap1_mapping.map_generation.preflight import die, env_dir, require_ros, require_pkg, stop_leftovers, wait_for_exit
 from ap1_mapping.map_generation.summarize_run import summarize
+from ap1_mapping.simulation.common.carla_frames import quat_from_rpy, rot_matrix
 from ap1_mapping.simulation.common.sensor_config import CONFIG_DIR
 
 BAGS_ROOT = env_dir('AP1_BAGS')
@@ -44,6 +50,10 @@ MAPS_ROOT = env_dir('AP1_MAPS')
 # The CARLA car's mounts: package data next to the simulation code (works from source and installed).
 DEFAULT_MOUNTS = pathlib.Path(CONFIG_DIR) / 'mounts.yaml'
 GROUND_TRUTH_TOPIC = '/ground_truth/odometry'
+LIDAR_FRAME = 'lidar_link'   # lidarFrame in the LIO-SAM params; its entry in mounts.yaml
+MAP_PCDS = ('GlobalMap.pcd', 'CornerMap.pcd', 'SurfMap.pcd', 'trajectory.pcd')
+PCD_XYZI = b'FIELDS x y z intensity\n'
+LIO_SAM_TUMS = ('lio_sam_optimized_trajectory.tum', 'lio_sam_trajectory.tum')
 
 # LIO-SAM's 4 node processes, as a pgrep pattern (to clean up before and after a run).
 LIO_SAM_PROCS = 'lio_sam_(imuPreintegration|imageProjection|featureExtraction|mapOptimization)'
@@ -124,6 +134,64 @@ def new_run_dir(out, name):
 
 # ---------- running ----------
 
+def tum_pose(fields):
+    """TUM 'x y z qx qy qz qw' (strings) -> 4x4 pose."""
+    v = [float(f) for f in fields]
+    T = np.eye(4)
+    T[:3, :3], T[:3, 3] = rot_matrix(v[3:]), v[:3]
+    return T
+
+
+def tum_fields(T):
+    """4x4 pose -> TUM 'x y z qx qy qz qw' text."""
+    R = T[:3, :3]
+    i = int(np.argmax([R[0, 0], R[1, 1], R[2, 2], np.trace(R)]))
+    if i == 3:
+        q = [R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1], 1 + np.trace(R)]
+    else:
+        j, k = (i + 1) % 3, (i + 2) % 3
+        q = [0.0, 0.0, 0.0, R[k, j] - R[j, k]]
+        q[i], q[j], q[k] = 1 + R[i, i] - R[j, j] - R[k, k], R[j, i] + R[i, j], R[k, i] + R[i, k]
+    q = np.array(q) / np.linalg.norm(q)
+    return ' '.join(f'{v:.9f}' for v in [*T[:3, 3], *(q if q[3] >= 0 else -q)])
+
+
+def anchor_map(run_dir):
+    """Move the saved map and LIO-SAM trajectories so their frame is base_link at t=0.
+
+    LIO-SAM's frame is its first keyframe's lidar pose, levelled by the IMU.
+    T_map_base0 = T_map_lidar0 * T_base_lidar^-1 (mount); every point goes through
+    its inverse, and each trajectory pose (a lidar pose) becomes a base_link pose.
+    Returns T_map_base0 (4x4).
+    """
+    results = run_dir / 'results'
+    mount = yaml.safe_load((run_dir / 'mounts.yaml').read_text())[LIDAR_FRAME]
+    base_lidar = np.eye(4)
+    base_lidar[:3, :3] = rot_matrix(quat_from_rpy(*np.radians(mount['rpy'])))
+    base_lidar[:3, 3] = mount['xyz']
+    lidar_base = np.linalg.inv(base_lidar)
+    first = (results / 'lio_sam_optimized_trajectory.tum').read_text().split()[1:8]
+    map_base0 = tum_pose(first) @ lidar_base
+    T = np.linalg.inv(map_base0)
+
+    for pcd in (results / 'map' / name for name in MAP_PCDS):
+        if not pcd.exists():
+            continue
+        raw = pcd.read_bytes()
+        start = raw.find(b'DATA binary\n') + len(b'DATA binary\n')
+        if PCD_XYZI not in raw[:start] or start < len(b'DATA binary\n'):
+            die(f'{pcd}: expected a binary x y z intensity PCD (what LIO-SAM saves)')
+        pts = np.frombuffer(raw, '<f4', offset=start).reshape(-1, 4).copy()
+        pts[:, :3] = pts[:, :3] @ T[:3, :3].T + T[:3, 3]
+        pcd.write_bytes(raw[:start] + pts.tobytes())
+
+    for tum in (results / name for name in LIO_SAM_TUMS):
+        if tum.exists():
+            rows = [line.split() for line in tum.read_text().splitlines() if line.strip()]
+            tum.write_text(''.join(f'{r[0]} {tum_fields(T @ tum_pose(r[1:8]) @ lidar_base)}\n' for r in rows))
+    return map_base0
+
+
 class Tee:
     """Write to the terminal and to run.log at once."""
     def __init__(self, stream, log):
@@ -199,6 +267,13 @@ def map_run(run_dir, bag, rate, ground_truth, step=''):
             print('\n'.join(hits[-15:]))
         print(f'If imuPreintegration died or the path flew off, retry with --paper-imu --bag {bag}')
         sys.exit(1)
+
+    print('\n== Map origin -> base_link at t=0 ==')
+    map_base0 = anchor_map(run_dir)
+    R, (x, y, z) = map_base0[:3, :3], map_base0[:3, 3]
+    roll, pitch, yaw = np.degrees([np.arctan2(R[2, 1], R[2, 2]), -np.arcsin(R[2, 0]), np.arctan2(R[1, 0], R[0, 0])])
+    print(f'Moved the map by base_link\'s start in LIO-SAM\'s frame: ({x:.3f}, {y:.3f}, {z:.3f}) m, '
+          f'roll {roll:.3f} pitch {pitch:.3f} yaw {yaw:.3f} deg')
 
     print('\n== Summary ==')
     summarize(results)
