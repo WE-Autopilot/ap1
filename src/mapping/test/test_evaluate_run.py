@@ -1,4 +1,6 @@
-"""evaluate_run.py: the trajectory metrics (no ROS, no CARLA)."""
+"""evaluate_run.py: the metrics, the report and the plots (no ROS, no CARLA)."""
+import json
+
 import numpy as np
 import pytest
 
@@ -99,3 +101,113 @@ def test_end_to_end_corrected_ignores_ground_truth_gap():
     assert e2e['paper'] == pytest.approx(1.0)
     assert e2e['corrected'] == pytest.approx(0.2)
     assert e2e['ground_truth_gap'] == pytest.approx(0.8)
+
+
+# ---------- the report ----------
+
+def save_tum(path, rows):
+    np.savetxt(path, rows, fmt='%.9f')
+
+
+def fake_run(tmp_path):
+    """A run folder like map_bag's: a 60 s loop, LIO-SAM's paths in their own frame with 1 cm noise.
+
+    Returns its results/ folder.
+    """
+    results = tmp_path / 'results'
+    results.mkdir()
+    (tmp_path / 'run.log').write_text('== Map origin -> base_link at t=0 ==\n')
+    t = np.arange(0, 60, 0.01)                               # ground truth every 10 ms
+    a = 2 * np.pi * t / 60
+    x, y = 200 + 30 * np.sin(a), 50 + 30 * (1 - np.cos(a))   # a circle, radius 30 m, starting along x
+    gt = tum(t, x, y, yaw=a)
+    save_tum(results / 'ground_truth_trajectory.tum', gt)
+    rng = np.random.default_rng(0)
+    for name, step in (('lio_sam_optimized_trajectory', 100), ('lio_sam_trajectory', 20)):
+        rows = gt[::step]
+        xy = (rows[:, 1:3] - [200, 50]) @ rot2d(np.radians(30)).T + rng.normal(0, 0.01, (len(rows), 2))
+        save_tum(results / f'{name}.tum', tum(rows[:, 0], *xy.T, yaw=a[::step] + np.radians(30)))
+    return results
+
+
+def test_evaluate_writes_metrics_and_plots(tmp_path):
+    results = fake_run(tmp_path)
+    m = ev.evaluate(results)
+    assert json.loads((results / 'eval/metrics.json').read_text()) == m
+    for plot in ('overlay.png', 'error.png'):
+        assert (results / 'eval' / plot).read_bytes().startswith(b'\x89PNG')
+    assert m['matched'] == {'optimized': 60, 'live': 300}
+    for path in ('optimized', 'live'):
+        e = m['rmse_xy_m'][path]
+        assert 0 < e['best_fit'] < 0.03                      # only the 1 cm noise is left
+        assert e['best_fit'] <= e['first_pose'] and e['best_fit'] <= e['best_fit_max']
+    assert m['end_to_end_m']['corrected'] < 0.1
+
+
+def test_compare_keeps_both_placements():
+    # LIO-SAM's heading is right for the first 10 m, then 5 degrees off: first pose keeps the start exact, best fit doesn't
+    x = np.arange(0, 100.0)
+    gt = tum(x, x, np.zeros(100))
+    est = tum(x, x, np.where(x < 10, 0, (x - 10) * np.tan(np.radians(5))))
+    c = ev.compare(est, gt)
+    assert np.allclose(c['first_xy'][0], [0, 0]) and c['first_err'][-1] > 7
+    assert c['best_err'][0] > 0.1 and c['best_err'].max() < c['first_err'].max()
+    assert np.allclose(ev.errors_xy(c['first_xy'], c['gt_xy']), c['first_err'])
+
+
+def test_evaluate_without_ground_truth(tmp_path):
+    results = fake_run(tmp_path)
+    (results / 'ground_truth_trajectory.tum').unlink()
+    with pytest.raises(SystemExit, match='no ground truth'):
+        ev.evaluate(results)
+
+
+def test_evaluate_without_lio_sam_path(tmp_path):
+    results = fake_run(tmp_path)
+    (results / 'lio_sam_optimized_trajectory.tum').write_text('')
+    with pytest.raises(SystemExit, match='lio_sam_optimized_trajectory'):
+        ev.evaluate(results)
+
+
+def test_evaluate_without_live_trajectory(tmp_path):
+    results = fake_run(tmp_path)
+    (results / 'lio_sam_trajectory.tum').write_text('')
+    m = ev.evaluate(results)
+    assert m['matched']['live'] is None and m['rmse_xy_m']['live'] is None
+    assert m['rmse_xy_m']['optimized']['best_fit'] < 0.03
+
+
+def test_evaluate_run_without_timing_files(tmp_path):
+    m = ev.evaluate(fake_run(tmp_path))
+    assert m['runtime_ms'] is None and m['cpu'] is None
+
+
+def test_main_refuses_a_run_mapped_before_base_link_anchoring(tmp_path, monkeypatch):
+    results = fake_run(tmp_path)
+    (tmp_path / 'run.log').write_text('== Summary ==\n')
+    monkeypatch.setattr('sys.argv', ['evaluate_run', str(results)])
+    with pytest.raises(SystemExit, match='map_bag'):
+        ev.main()
+    assert not (results / 'eval').exists()
+
+
+def test_runtime_stats(tmp_path):
+    p = tmp_path / 'runtime_ms.csv'
+    assert ev.runtime_stats(p) is None
+    p.write_text('stamp,ms\n')
+    assert ev.runtime_stats(p) is None
+    p.write_text('stamp,ms\n1.0,50\n1.1,60\n1.2,150\n')
+    r = ev.runtime_stats(p)
+    assert r['scans'] == 3 and r['max'] == 150 and r['over_budget'] == 1
+    assert r['mean'] == pytest.approx(260 / 3) and r['p95'] == pytest.approx(141)
+
+
+def test_cpu_stats(tmp_path):
+    p = tmp_path / 'cpu.csv'
+    assert ev.cpu_stats(p) is None
+    p.write_text('t,node,cpu_percent,rss_mb\n'
+                 '0.0,lio_sam_mapOptimization,80,200\n0.0,lio_sam_imageProjection,10,50\n'
+                 '0.5,lio_sam_mapOptimization,100,260\n0.5,lio_sam_imageProjection,20,50\n')
+    c = ev.cpu_stats(p)
+    assert c['lio_sam_mapOptimization'] == {'mean_percent': 90, 'peak_percent': 100, 'peak_rss_mb': 260}
+    assert c['lio_sam_imageProjection'] == {'mean_percent': 15, 'peak_percent': 20, 'peak_rss_mb': 50}

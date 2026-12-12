@@ -13,7 +13,7 @@ CARLA records the car's true path (the ground truth). A mapping run therefore gi
 | File | Path | Zero point |
 |---|---|---|
 | `lio_sam_optimized_trajectory.tum` | LIO-SAM's estimate after loop closure (the map is built from it) | the car's start |
-| `lio_sam_trajectory.tum` | LIO-SAM's live estimate | the car's start |
+| `lio_sam_trajectory.tum` | LIO-SAM's live estimate: each pose as it was at that moment, not corrected afterwards | the car's start |
 | `ground_truth_trajectory.tum` | the truth | the CARLA town's origin |
 
 Since #162 all three follow the same point on the car, `base_link`. They still differ in zero point, direction and number of poses, so they can't be subtracted directly.
@@ -30,13 +30,13 @@ Our own small script, `map_generation/evaluate_run.py`, compares them in four st
 | Metric | What it tells us | LIO-SAM paper |
 |---|---|---|
 | **RMSE, best fit** (headline) | how well the path's shape matches the truth | 0.96 m (Park, against GPS) |
-| RMSE, first pose | drift building up from the start | not reported |
+| RMSE, first pose | how far each point is from where it really is, when only the start is lined up | not reported |
 | End-to-end | the gap when a loop returns to its start | 0.04 to 0.17 m |
 | Time per scan | whether it keeps up with the 10 Hz LiDAR (100 ms) | 42 to 101 ms |
 
 The optimized path is the main result. The live path is reported next to it.
 
-**Done so far:** the functions for steps 1 to 3 and for RMSE and end-to-end, with tests. **Still to do:** the report and plots, time per scan, and calling it from `map_bag`.
+**Done so far:** pairing, alignment, RMSE, end-to-end, and the report with plots (`ros2 run ap1_mapping evaluate_run <run folder>/results`). **Still to do:** recording time per scan, and calling it from `map_bag`.
 
 ## How it works
 
@@ -86,7 +86,7 @@ The distance between the first and last pose of a closed loop. The paper assumes
 | Option | Why not |
 |---|---|
 | **evo** (the usual trajectory tool) | Does pairing, alignment and RMSE, but not end-to-end or time per scan, so we'd need a script anyway. It's also a pip package, and our images install dependencies through rosdep. |
-| **First pose as the headline** | Depends on one pose: 1 degree of heading error there is about 1.7 m after 100 m. Kept as a second number because it shows drift. |
+| **First pose as the headline** | Depends on one pose: 1 degree of heading error there puts a point 100 m from the start about 1.7 m off. On our first run, a 0.5 degree difference in the turn caused most of the 1.80 m (best fit: 0.25 m). Kept as a second number because it shows drift. |
 | **SVD (Umeyama) for the turn** | The general method, also for 3D. In 2D there's one angle, and the formula above gives the same result (checked on 1,000 noisy paths) with less to understand. |
 | **3D error** | The paper ignores z, and xy is what matters most for a ground vehicle. |
 
