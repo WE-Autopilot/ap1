@@ -67,6 +67,10 @@ def _nodes(context):
                 ('ndt_pose', '/localization/ndt/pose'),
                 ('ndt_pose_with_covariance', '/localization/ndt/pose_with_covariance'),
                 ('debug/loaded_pointcloud_map', '/localization/ndt/loaded_map'),
+                ('iteration_num', '/localization/ndt/iteration_num'),
+                ('transform_probability', '/localization/ndt/transform_probability'),
+                ('nearest_voxel_transformation_likelihood',
+                 '/localization/ndt/nearest_voxel_transformation_likelihood'),
                 ('trigger_node_srv', '/localization/ndt/trigger'),
                 ('pcd_loader_service', '/map/get_differential_pointcloud_map'),
             ],
@@ -81,6 +85,10 @@ def _nodes(context):
                     'mapping_origin': origin,
                     'guess_delivery_delay_ms': ParameterValue(
                         LaunchConfiguration('guess_delivery_delay_ms'), value_type=int),
+                    'initial_offset_x': ParameterValue(
+                        LaunchConfiguration('initial_offset_x'), value_type=float),
+                    'initial_offset_y': ParameterValue(
+                        LaunchConfiguration('initial_offset_y'), value_type=float),
                 },
             ],
             remappings=[
@@ -107,6 +115,10 @@ def generate_launch_description():
         DeclareLaunchArgument('ground_truth_topic', default_value='/ground_truth/odometry'),
         DeclareLaunchArgument('guess_delivery_delay_ms', default_value='20',
                               description='Wall time for NDT to receive a guess before its scan'),
+        DeclareLaunchArgument('initial_offset_x', default_value='0.0',
+                              description='Offset test: initial map -> odom error in x [m]'),
+        DeclareLaunchArgument('initial_offset_y', default_value='0.0',
+                              description='Offset test: initial map -> odom error in y [m]'),
         DeclareLaunchArgument(
             'ndt_params', default_value=str(matcher_share / 'config' / 'ndt_scan_matcher.param.yaml')),
         IncludeLaunchDescription(
