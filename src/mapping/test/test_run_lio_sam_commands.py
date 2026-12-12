@@ -4,6 +4,7 @@ import pytest
 
 pytest.importorskip('rclpy')
 pytest.importorskip('nav_msgs')
+pytest.importorskip('lio_sam.msg')
 
 from ap1_mapping.map_generation import run_lio_sam  # noqa: E402
 

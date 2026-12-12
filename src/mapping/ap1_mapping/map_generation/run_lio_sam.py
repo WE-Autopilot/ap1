@@ -7,7 +7,8 @@ run_lio_sam.py · Run ONE bag through LIO-SAM and save the map and trajectories.
   Input:      a rosbag2 folder with LiDAR + IMU, a LIO-SAM params file,
               optionally a mounts YAML (--mounts) and ground truth (--ground-truth)
   Output:     <output>/ map/*.pcd, lio_sam_trajectory.tum, lio_sam_optimized_trajectory.tum,
-              ground_truth_trajectory.tum (with --ground-truth), lio_sam.log
+              ground_truth_trajectory.tum (with --ground-truth), lio_sam.log,
+              runtime_ms.csv (time per scan), cpu.csv (CPU and memory per LIO-SAM node)
   Calls:      ros2 launch <pkg> <launch file> (LIO-SAM), ros2 bag play, the /lio_sam/save_map service
   Called by:  you; map_bag (as `python -m ap1_mapping.map_generation.run_lio_sam`), which picks
               the params, mounts and ground truth for you
@@ -70,6 +71,8 @@ Output:
 """
 
 import argparse
+import csv
+import struct
 import sys
 from pathlib import Path
 import subprocess
@@ -78,10 +81,12 @@ import os
 import signal
 
 import threading
+import psutil
 import rclpy
 
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
+from lio_sam.msg import CloudInfo
 from nav_msgs.msg import Odometry, Path as RosPath
 
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
@@ -92,7 +97,47 @@ qos = QoSProfile(
     depth=10
 )
 
+# Columns of the two CSV files; evaluate_run.py reads them by name.
+RUNTIME_COLUMNS = ("stamp", "ms")
+CPU_COLUMNS = ("t", "node", "cpu_percent", "rss_mb")
 
+
+def cloud_info_stamp(raw):
+    """Header stamp of a serialized CloudInfo, without decoding its point clouds.
+
+    Bytes 0-3 say how the message is encoded; the stamp (sec, nanosec) comes right after.
+    """
+    sec, nanosec = struct.unpack_from("<iI", raw, 4)
+    return f"{sec}.{nanosec:09d}"
+
+
+def sample_cpu(samples, stop, period=0.5):
+    """Append (t, node, cpu %, memory MB) per LIO-SAM process every period s, until stop is set.
+
+    100 % is one full CPU core.
+    """
+    start = time.monotonic()
+    seen = set()
+    while not stop.wait(period):
+        for process in psutil.process_iter(["name"]):   # reuses its Process objects, which cpu_percent() needs
+            name = process.info["name"]
+            if not name.startswith("lio_sam_"):
+                continue
+            try:
+                cpu, rss = process.cpu_percent(), process.memory_info().rss / 1e6
+            except psutil.NoSuchProcess:
+                continue
+            if process.pid in seen:   # the first reading has nothing to compare with: always 0
+                samples.append((round(time.monotonic() - start, 2), name, cpu, round(rss, 1)))
+            seen.add(process.pid)
+
+
+def save_csv(path, columns, rows):
+    with open(path, "w", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(columns)
+        writer.writerows(rows)
+    print(f"Saved {len(rows)} rows to {path}")
 
 
 class TrajectoryRecorder(Node):
@@ -106,7 +151,20 @@ class TrajectoryRecorder(Node):
 
         self.last_odom_time = None
 
+        # Time per scan: when each scan reached mapOptimization, until its odometry comes out
+        self.scan_times = {}
+        self.runtime_ms = []
+
         self.lock = threading.Lock()
+
+        # mapOptimization's input. raw: we only need the stamp, not the point clouds
+        self.cloud_info_subscription = self.create_subscription(
+            CloudInfo,
+            "/lio_sam/feature/cloud_info",
+            self.cloud_info_callback,
+            qos,
+            raw=True
+        )
 
         # Subscribe to LIO-SAM odometry
         self.lio_subscription = self.create_subscription(
@@ -161,15 +219,25 @@ class TrajectoryRecorder(Node):
             orientation.w
         ]
 
+    def cloud_info_callback(self, raw):
+        """Remember when a scan reached mapOptimization."""
+
+        with self.lock:
+            self.scan_times[cloud_info_stamp(raw)] = time.monotonic()
+
     def lio_callback(self, msg):
-        """Record LIO-SAM odometry and update its last received time."""
+        """Record LIO-SAM odometry, its last received time and the scan's processing time."""
 
         with self.lock:
             self.last_odom_time = time.monotonic()
 
-            self.lio_trajectory.append(
-                self.extract_pose(msg)
-            )
+            pose = self.extract_pose(msg)
+            self.lio_trajectory.append(pose)
+
+            # Scans that mapOptimization skips never get an odometry, so they aren't counted
+            arrived = self.scan_times.pop(pose[0], None)
+            if arrived is not None:
+                self.runtime_ms.append((pose[0], (self.last_odom_time - arrived) * 1000))
 
     def gt_callback(self, msg):
         """Record ground-truth odometry."""
@@ -278,6 +346,7 @@ class TrajectoryRecorder(Node):
             lio_data = list(self.lio_trajectory)
             optimized_data = list(self.optimized_trajectory)
             gt_data = list(self.gt_trajectory)
+            runtime = list(self.runtime_ms)
 
         # Export live LIO-SAM odometry
         lio_file = output_dir / "lio_sam_trajectory.tum"
@@ -291,6 +360,8 @@ class TrajectoryRecorder(Node):
         if record_ground_truth:
             gt_file = output_dir / "ground_truth_trajectory.tum"
             self.save_trajectory(gt_data, gt_file)
+
+        save_csv(output_dir / "runtime_ms.csv", RUNTIME_COLUMNS, runtime)
 
         print("Trajectory export completed.")
 
@@ -455,6 +526,11 @@ def start_pipeline(
         start_trajectory_recorder(record_ground_truth)
     )
 
+    cpu_samples = []
+    stop_sampling = threading.Event()
+    cpu_thread = threading.Thread(target=sample_cpu, args=(cpu_samples, stop_sampling), daemon=True)
+    cpu_thread.start()
+
     try:
 
         # Task 3: Play bag
@@ -467,6 +543,8 @@ def start_pipeline(
         )
 
         print("Bag playback completed.")
+        stop_sampling.set()
+        cpu_thread.join()
 
         # Check LIO-SAM is still running
         if lio_process.poll() is not None:
@@ -492,10 +570,13 @@ def start_pipeline(
             output_dir,
             record_ground_truth
         )
+        save_csv(output_dir / "cpu.csv", CPU_COLUMNS, cpu_samples)
 
         return lio_process, bag_process, saved_maps
 
     finally:
+
+        stop_sampling.set()
 
         stop_trajectory_recorder(
             recorder,
