@@ -159,3 +159,16 @@ def test_anchor_map_moves_map_to_base_link_at_start(tmp_path):
     rows = [map_bag.tum_pose(r.split()[1:]) for r in (res / 'lio_sam_optimized_trajectory.tum').read_text().splitlines()]
     assert np.allclose(rows[0], np.eye(4), atol=1e-6)                       # base_link, at the origin
     assert np.allclose(rows[1], np.linalg.inv(base0) @ base1, atol=1e-6)
+
+
+@pytest.mark.parametrize('ground_truth', [True, False])
+def test_map_run_evaluates_only_with_ground_truth(tmp_path, monkeypatch, ground_truth):
+    calls = []
+    monkeypatch.setattr(map_bag, 'run', lambda cmd: 0)                       # LIO-SAM "worked"
+    monkeypatch.setattr(map_bag, 'wait_for_exit', lambda *args: None)
+    monkeypatch.setattr(map_bag, 'anchor_map', lambda run_dir: calls.append('anchor') or np.eye(4))
+    monkeypatch.setattr(map_bag, 'summarize', lambda results: None)
+    monkeypatch.setattr(map_bag, 'evaluate', lambda results: calls.append(results), raising=False)
+    map_bag.map_run(tmp_path, tmp_path / 'bag', 0.5, ground_truth)
+    # after anchor_map, which turns LIO-SAM's paths into base_link poses
+    assert calls == (['anchor', tmp_path / 'results'] if ground_truth else ['anchor'])

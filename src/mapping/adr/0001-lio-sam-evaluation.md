@@ -36,7 +36,7 @@ Our own small script, `map_generation/evaluate_run.py`, compares them in four st
 
 The optimized path is the main result. The live path is reported next to it.
 
-**Done so far:** pairing, alignment, RMSE, end-to-end, and the report with plots (`ros2 run ap1_mapping evaluate_run <run folder>/results`). **Still to do:** recording time per scan, and calling it from `map_bag`.
+`map_bag` runs it after every CARLA bag. To redo one run: `ros2 run ap1_mapping evaluate_run <run folder>/results`.
 
 ## How it works
 
@@ -71,6 +71,8 @@ For the whole path, `same` and `turned` are summed over all pairs before taking 
 
 ### 3. One number: RMSE (`errors_xy`, `rmse`)
 Square the distances, average them, take the root. The result is in metres, and large misses count more.
+
+The best-fit RMSE is also split by driving direction (`split_by_heading`): **sideways** (am I in my lane?) and **forward/back** (am I stopping in the right place?). They add up like the sides of a right triangle: RMSE² = forward² + sideways². We don't split by x and y, because those are only the directions the town is drawn in.
 
 ### 4. End-to-end (`end_to_end`)
 The distance between the first and last pose of a closed loop. The paper assumes the car stops exactly where it started. Our CARLA drives stop up to about 1 m away, so we report three values:

@@ -8,11 +8,13 @@ evaluate_run.py · How accurate was LIO-SAM? Compare a run's trajectories with C
               poses, the same body as the ground truth, so no conversion.
   Output:     results/eval/: metrics.json, overlay.png (the paths on top of each
               other, placed both ways), error.png (error over time), plus a printed summary
+  Called by:  map_bag, after every run with ground truth; you, to redo one
   Needs:      numpy and matplotlib (no ROS), so the tests run anywhere
 
 The metrics are the LIO-SAM paper's (Shan et al. 2020, Section V), in xy:
 - RMSE after aligning the paths: best fit (the one rotation + shift that minimises
   it) as the headline, and first pose (paths lined up at the start: raw drift).
+  Best fit is also split into forward/back and sideways, seen from the car.
 - End-to-end: the gap between the start and the end of a closed loop.
 Why these, and the maths: src/mapping/adr/0001-lio-sam-evaluation.md.
 
@@ -113,6 +115,13 @@ def rmse(err):
     return float(np.sqrt(np.mean(err ** 2)))
 
 
+def split_by_heading(miss_xy, heading):
+    """Each miss (N, 2) seen from the car: (forward, sideways), in m; ahead and left are positive."""
+    cos, sin = np.cos(heading), np.sin(heading)
+    x, y = miss_xy.T
+    return x * cos + y * sin, y * cos - x * sin
+
+
 def end_to_end(aligned_xy, gt_xy):
     """The loop's start-to-end gap, for an estimate already aligned to the ground truth.
 
@@ -173,13 +182,16 @@ def compare(est, gt):
     est_xy, gt_xy = est[:, 1:3], gt[:, 1:3]
     best = apply(*align_best_fit(est_xy, gt_xy), est_xy)
     first = apply(*align_first_pose(est, gt), est_xy)
+    forward, sideways = split_by_heading(best - gt_xy, yaw(gt[:, 4:8].T))
     return {'t': est[:, 0], 'gt_xy': gt_xy, 'best_xy': best, 'first_xy': first,
+            'best_forward': forward, 'best_sideways': sideways,
             'best_err': errors_xy(best, gt_xy), 'first_err': errors_xy(first, gt_xy)}
 
 
 def rmse_summary(c):
     return {'best_fit': rmse(c['best_err']), 'first_pose': rmse(c['first_err']),
-            'best_fit_max': float(c['best_err'].max())}
+            'best_fit_max': float(c['best_err'].max()),
+            'best_fit_forward': rmse(c['best_forward']), 'best_fit_sideways': rmse(c['best_sideways'])}
 
 
 def plot_overlay(path, gt, opt, live):
@@ -220,6 +232,8 @@ def print_summary(m):
         if e:
             print(f'RMSE xy, {name + ":":10s} {e["best_fit"]:.3f} m best fit (max {e["best_fit_max"]:.3f}), '
                   f'{e["first_pose"]:.3f} m first pose')
+            print(f'  best fit, split:   {e["best_fit_forward"]:.3f} m forward/back, '
+                  f'{e["best_fit_sideways"]:.3f} m sideways')
     e2e = m['end_to_end_m']
     print(f'End-to-end:          {e2e["corrected"]:.3f} m corrected, {e2e["paper"]:.3f} m as in the paper '
           f'(the car really stopped {e2e["ground_truth_gap"]:.3f} m from its start)')

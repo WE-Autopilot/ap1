@@ -155,6 +155,19 @@ def test_compare_keeps_both_placements():
     assert np.allclose(ev.errors_xy(c['first_xy'], c['gt_xy']), c['first_err'])
 
 
+def test_split_by_heading():
+    # 1 m too far in +x and 2 m in +y, for a car driving along x, then along y (after a left turn)
+    miss = np.array([[1.0, 2.0], [1.0, 2.0]])
+    forward, sideways = ev.split_by_heading(miss, np.array([0, np.pi / 2]))
+    assert np.allclose(forward, [1, 2])
+    assert np.allclose(sideways, [2, -1])                    # left is positive
+
+
+def test_forward_and_sideways_add_up_to_the_rmse(tmp_path):
+    e = ev.evaluate(fake_run(tmp_path))['rmse_xy_m']['live']
+    assert e['best_fit_forward'] ** 2 + e['best_fit_sideways'] ** 2 == pytest.approx(e['best_fit'] ** 2)
+
+
 def test_evaluate_without_ground_truth(tmp_path):
     results = fake_run(tmp_path)
     (results / 'ground_truth_trajectory.tum').unlink()
