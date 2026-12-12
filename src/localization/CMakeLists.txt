@@ -82,6 +82,12 @@ install(TARGETS localization_node dead_reckoning_node ndt_tf_relay object_relay_
   DESTINATION lib/${PROJECT_NAME}
 )
 
+# NDT bag test (ML-38): ros2 run ap1_localization ndt_bag_test
+install(PROGRAMS scripts/ndt_bag_test.py
+  DESTINATION lib/${PROJECT_NAME}
+  RENAME ndt_bag_test
+)
+
 install(DIRECTORY include/
   DESTINATION include
 )
