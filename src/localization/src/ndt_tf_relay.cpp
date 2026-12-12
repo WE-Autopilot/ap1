@@ -57,6 +57,10 @@ public:
       throw std::invalid_argument("guess_delivery_delay_ms must be between 1 and 999");
     }
     guess_delivery_delay_ = std::chrono::milliseconds(delay_ms);
+    // Offset test: start map -> odom this far (map frame, metres) from ground truth.
+    initial_offset_ = tf2::Vector3(
+      declare_parameter<double>("initial_offset_x", 0.0),
+      declare_parameter<double>("initial_offset_y", 0.0), 0.0);
     guess_pub_ = create_publisher<PoseGuess>("initial_guess", 10);
     scan_pub_ = create_publisher<Scan>("ndt_points", rclcpp::SensorDataQoS());
     activation_client_ = create_client<Activation>("ndt_trigger");
@@ -152,9 +156,12 @@ private:
       tf2::Transform world_to_base;
       tf2::fromMsg(seed_odom.transform, odom_to_base);
       tf2::fromMsg(ground_truth_->pose.pose, world_to_base);
-      map_to_odom_ = map_to_world_ * world_to_base * odom_to_base.inverse();
+      map_to_odom_ = tf2::Transform(tf2::Quaternion::getIdentity(), initial_offset_) *
+        map_to_world_ * world_to_base * odom_to_base.inverse();
       publish_tf(seed_stamp);
-      RCLCPP_INFO(get_logger(), "Seeded map -> odom from first CARLA ground-truth pose");
+      RCLCPP_INFO(
+        get_logger(), "Seeded map -> odom from first CARLA ground-truth pose (offset %.2f, %.2f m)",
+        initial_offset_.x(), initial_offset_.y());
     }
 
     if (latest_stamp > *last_tf_stamp_) {
@@ -277,6 +284,7 @@ private:
   std::optional<rclcpp::Time> last_scan_stamp_;
   std::optional<rclcpp::Time> last_forwarded_stamp_;
   GroundTruth::ConstSharedPtr ground_truth_;
+  tf2::Vector3 initial_offset_;
   std::deque<QueuedScan> scans_;
   Scan::ConstSharedPtr ready_scan_;
   SteadyClock::time_point forward_at_;
