@@ -4,6 +4,7 @@ ndt_bag_test · Replay a CARLA bag through localization and score the pose (ML-3
 
   Run:      ros2 run ap1_localization ndt_bag_test --bag carla/<name>_filtered --map-run <mapping run>
   Rescore:  ros2 run ap1_localization ndt_bag_test --score-only <test folder>
+  Watch:    add --foxglove, then connect Foxglove to ws://127.0.0.1:8765 during the wait
   Input:    --bag       a filtered CARLA bag: a path, or a name inside $AP1_BAGS (/ws/bags)
             --map-run   a map_bag / map_carla run folder: a path, or a name inside $AP1_MAPS
                         (/ws/maps). Its results/map/GlobalMap.pcd is the NDT map and its
@@ -124,12 +125,15 @@ def read_mapping_origin(path):
 
 # ---------- running ----------
 
-def run_launch(inputs, run_dir, play_delay_s):
+def run_launch(inputs, run_dir, play_delay_s, foxglove=False):
     cmd = ['ros2', 'launch', 'ap1_localization', 'ndt_bag_test.launch.py',
            f'bag:={inputs["bag"]}', f'pointcloud_map:={inputs["pointcloud_map"]}',
            f'mapping_ground_truth:={inputs["mapping_ground_truth"]}',
            f'output:={run_dir / "run_bag"}', f'rate:={inputs["rate"]}',
-           f'play_delay_s:={play_delay_s}']
+           f'play_delay_s:={play_delay_s}', f'foxglove:={str(foxglove).lower()}']
+    if foxglove:
+        print(f'Foxglove: connect to ws://127.0.0.1:8765 in the next {play_delay_s:.0f} s '
+              '(fixed frame map, follow base_link)', flush=True)
     print('$ ' + ' '.join(cmd), flush=True)
     with (run_dir / 'run.log').open('w') as log:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -450,6 +454,8 @@ def parse_args(argv=None):
     p.add_argument('--rate', type=float, default=1.0, help='playback rate (default 1.0; keep it for NF-07)')
     p.add_argument('--play-delay', type=float, default=25.0,
                    help='seconds to wait for the map to load before playing (default 25; the Town07 map takes ~19 s)')
+    p.add_argument('--foxglove', action='store_true',
+                   help='also start the Foxglove bridge on ws://127.0.0.1:8765 to watch the run')
     p.add_argument('--out', type=pathlib.Path, default=bags / 'ndt_tests',
                    help=f'parent folder for test runs (default {bags / "ndt_tests"})')
     p.add_argument('--score-only', type=pathlib.Path, metavar='TEST_DIR',
@@ -506,7 +512,10 @@ def main(argv=None):
               'rate': args.rate}
     (test_dir / 'inputs.json').write_text(json.dumps(inputs, indent=2) + '\n')
 
-    code = run_launch(inputs, test_dir, args.play_delay)
+    if args.foxglove and subprocess.run(['ros2', 'pkg', 'prefix', 'foxglove_bridge'],
+                                        capture_output=True).returncode != 0:
+        die('--foxglove needs foxglove_bridge (apt install ros-jazzy-foxglove-bridge, or use the dev image)')
+    code = run_launch(inputs, test_dir, args.play_delay, args.foxglove)
     if not (test_dir / 'run_bag' / 'metadata.yaml').is_file():
         die(f'no results bag was written (launch exited with {code}); see {test_dir / "run.log"}')
     if code != 0:

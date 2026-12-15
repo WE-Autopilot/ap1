@@ -50,8 +50,10 @@ prints the summary. It plays only the topics localization uses: the bag's
 `/ground_truth/tf` (`carla_map → base_link`) is left out, because Foxglove reads
 every TF topic and would see `base_link` with two parents.
 
-To watch a run in Foxglove, use fixed frame `map` and follow `base_link`. After
-restarting a bag, reconnect Foxglove so it drops the previous run's transforms. Everything goes to `bags/ndt_tests/<date>_<time>_<bag>/`:
+To watch a run in Foxglove, add `--foxglove`: it starts the Foxglove bridge with the
+run, so connect to `ws://127.0.0.1:8765` during the 25 s wait. Use fixed frame `map`
+and follow `base_link`. Reconnect for each run so Foxglove drops the previous run's
+transforms. The results bag can also be opened in Foxglove afterwards (no scans or map). Everything goes to `bags/ndt_tests/<date>_<time>_<bag>/`:
 
 | File | What |
 |---|---|

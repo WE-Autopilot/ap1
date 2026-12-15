@@ -16,7 +16,8 @@ Directly:
       bag:=/ws/bags/carla/<name>_filtered \
       pointcloud_map:=/ws/maps/<run>/results/map/GlobalMap.pcd \
       mapping_ground_truth:=/ws/maps/<run>/results/ground_truth_trajectory.tum \
-      output:=/ws/bags/ndt_tests/<name>/run_bag
+      output:=/ws/bags/ndt_tests/<name>/run_bag \
+      foxglove:=true    # optional: Foxglove bridge on ws://127.0.0.1:8765
 
 The results bag holds the localization output, ground truth, NDT's pose, guess and
 debug topics, and TF, but not the point clouds (too big; replay the input bag for those).
@@ -30,8 +31,10 @@ from launch.actions import (DeclareLaunchArgument, EmitEvent, ExecuteProcess, In
                             LogInfo, RegisterEventHandler, TimerAction)
 from launch.event_handlers import OnProcessExit
 from launch.events import Shutdown
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
 
 # What the results bag keeps: output (ICD #11), ground truth, NDT in/out, TF, and NDT's
 # debug topics (iterations, score, run time) wherever Autoware publishes them.
@@ -82,6 +85,17 @@ def generate_launch_description():
                               description='Wall time to wait for the map to load and NDT to activate'),
         DeclareLaunchArgument('settle_s', default_value='3.0',
                               description='Wall time to keep recording after the bag ends'),
+        DeclareLaunchArgument('foxglove', default_value='false',
+                              description='Also start the Foxglove bridge (ws://127.0.0.1:8765)'),
+
+        # Optional viewer. foxglove_bridge isn't a package dependency, so the localization
+        # image doesn't need it; the script checks it's installed before asking for it.
+        Node(
+            package='foxglove_bridge', executable='foxglove_bridge', name='foxglove_bridge',
+            condition=IfCondition(LaunchConfiguration('foxglove')),
+            parameters=[{'port': 8765, 'send_buffer_limit': 200000000, 'use_sim_time': True}],
+            output='log',
+        ),
 
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(str(share / 'launch' / 'localization.launch.py')),
