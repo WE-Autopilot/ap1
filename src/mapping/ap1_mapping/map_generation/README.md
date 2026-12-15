@@ -17,6 +17,7 @@ built and the folders below are the repo's `bags/` and `maps/`: see
 | `map_carla` (`map_carla.py`) | One command for a CARLA map: records and filters a drive into `bags/carla/` (`$AP1_BAGS/carla`), then maps it with `map_bag`. See [the mapping README](../../README.md) |
 | `run_lio_sam` (`run_lio_sam.py`) | Runs LIO-SAM on one bag and saves the map and trajectories ([below](#bag-replay-and-map-save-script)). `map_bag` calls it |
 | `summarize_run` (`summarize_run.py`) | Prints keyframes, path lengths and map sizes for a run's `results/` folder. `map_bag` calls it |
+| `evaluate_run` (`evaluate_run.py`) | **How accurate was LIO-SAM?** Compares a run with CARLA's ground truth ([below](#evaluation)). `map_bag` calls it |
 | (`preflight.py`, a module) | Shared checks before anything slow: `require_ros`, `require_pkg`, `require_python_module`, `warn_low_disk`, `stop_leftovers`, `wait_for_exit` |
 
 Tests: `cd src/mapping && python3 -m pytest test` (the launch-file
@@ -60,6 +61,26 @@ the bag **without** its own `/tf_static`, so the YAML is the only source:
 LIO-SAM's params repeat the mounts as `extrinsicTrans` / `extrinsicRot` (the
 IMU's position in the LiDAR frame): update them by hand when the mounts change.
 
+## Evaluation
+
+After mapping a bag with ground truth (CARLA only), `map_bag` writes `results/eval/`:
+
+| File | What's in it |
+|---|---|
+| `metrics.json` | RMSE in xy (best fit, also split into forward/back and sideways, and first pose), end-to-end error, time per scan, CPU and memory per LIO-SAM node |
+| `overlay.png` | LIO-SAM's paths on top of the real one, pinned at the start and best fit |
+| `error.png` | the error over the drive |
+
+To redo it for an existing run, without mapping again:
+
+```bash
+ros2 run ap1_mapping evaluate_run <run folder>/results
+```
+
+Runs mapped before #162 are refused: their paths follow the lidar, not base_link. Map the bag again.
+
+What the numbers mean and why we chose them: [ADR 0001](../../adr/0001-lio-sam-evaluation.md).
+
 ## Kart bag contract
 
 What a bag recorded on the kart needs so `map_bag` can map it:
@@ -90,8 +111,8 @@ kart has no record + filter step (its drivers already publish ICD topics).
 ## Bag Replay and Map Save script 
 
 `run_lio_sam.py` uses args to run either a) paper bag or b) carla bag
-using lio_sam and saves pcd map files, a log file, and .tum
-trajectory files to the specified output directory.
+using lio_sam and saves pcd map files, a log file, .tum trajectory
+files, and the time per scan and CPU (.csv) to the specified output directory.
 
 Example use A (Paper dataset):
 ```bash

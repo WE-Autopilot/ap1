@@ -100,7 +100,11 @@ to match.
 
 ## What you get
 
-Each run gets its own folder in the repo's `maps/`, `<date>_<time>_<map>/`:
+Each run gets its own folder in the repo's `maps/`, `<date>_<time>_<map>/`.
+The `.pcd` maps and LIO-SAM `.tum` trajectories are in base_link's frame at
+t=0, tilt and heading included (`map_bag` moves them there from LIO-SAM's frame,
+which starts at the lidar, levelled by the IMU), and the trajectories are
+base_link poses.
 
 | File | What it is |
 |---|---|
@@ -110,7 +114,8 @@ Each run gets its own folder in the repo's `maps/`, `<date>_<time>_<map>/`:
 | `results/lio_sam_optimized_trajectory.tum` | LIO-SAM's path after loop closure |
 | `results/lio_sam_trajectory.tum` | LIO-SAM's live odometry, before loop closure |
 | `results/ground_truth_trajectory.tum` | CARLA's true path |
-| `results/ape.txt` | error vs ground truth (only if `evo` is installed) |
+| `results/runtime_ms.csv`, `cpu.csv` | LIO-SAM's time per scan, and CPU and memory per node |
+| `results/eval/` | error vs ground truth: `metrics.json` and plots (CARLA bags) |
 | `results/lio_sam.log` | LIO-SAM's output |
 | `lio_sam_params.yaml` | the exact params this map was made with |
 | `bag_raw/`, `bag_filtered/` | the recorded bags (only with `--map`) |
@@ -121,39 +126,32 @@ The `.tum` files are paths as text, one pose per line
 
 ## Is the map good?
 
-**Reference run** (Town01 `--short`, 0.73 km, CV7 IMU values, 2026-11-11):
+**Reference run** (Town01 `--short`, 0.73 km, CV7 IMU values, mapped 2026-12-12):
 
 | Check | Result |
 |---|---|
-| LIO-SAM path vs ground truth length | 723.2 m vs 724.0 m |
-| Error after loop closure (evo RMSE) | 0.33 m (max 0.58 m) |
-| Error before loop closure (live odometry) | 1.68 m (max 3.46 m) |
-| Height difference, first vs last keyframe | 3.4 cm |
+| LIO-SAM path vs ground truth length | 723.7 m vs 724.0 m |
+| RMSE xy after loop closure, best fit | 0.26 m (max 0.55 m): 0.09 m forward/back, 0.24 m sideways |
+| RMSE xy after loop closure, first pose | 1.68 m |
+| RMSE xy live, best fit | 1.54 m (max 2.96 m) |
+| End-to-end error, corrected | 0.24 m |
+| Time per scan (at 0.5x) | 37 ms mean, 63 ms p95 |
 | GlobalMap.pcd size | 39 MB |
 
-**1. Error vs ground truth (the number that matters).** In `results/`:
+**1. Error vs ground truth (the number that matters).** `map_bag` prints it at
+the end and saves it in `results/eval/`:
 
-```bash
-evo_ape tum ground_truth_trajectory.tum lio_sam_optimized_trajectory.tum --align --t_max_diff 0.05 --save_results opt.zip
-evo_ape tum ground_truth_trajectory.tum lio_sam_trajectory.tum --align --t_max_diff 0.05 --save_results live.zip
-evo_res live.zip opt.zip
-```
+- `metrics.json`: **RMSE best fit** is the error in the map's shape; **first pose**
+  is how far points are from where they really are when only the start is lined up.
+- `overlay.png`: the paths on top of each other, both ways. `error.png`: the error
+  over the drive.
 
-`rmse` is the headline. The optimized path should be clearly lower than the
-live one; if not, loop closure didn't help. To see it, add
-`-p --plot_mode xy` (path colored by error), or overlay all three paths:
-
-```bash
-evo_traj tum lio_sam_trajectory.tum lio_sam_optimized_trajectory.tum \
-  --ref ground_truth_trajectory.tum --align -p --plot_mode xy
-```
-
-No plot window in WSL? `evo_config set plot_backend Agg`, add
-`--save_plot plot.png`, then `explorer.exe .` to open it from Windows.
+After loop closure ("optimized") should be clearly lower than "live"; if not, loop
+closure didn't help. Details: [ADR 0001](adr/0001-lio-sam-evaluation.md).
 
 **The summary's "end-to-end error" is only a rough check.** The car stops up to
 a metre from where it started, and LIO-SAM adds a keyframe only every 1 m, so
-about 1 m there is normal. Trust evo.
+about 1 m there is normal. Trust the evaluation's "corrected" value.
 
 **2. Look at the map.**
 
