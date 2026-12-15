@@ -54,6 +54,9 @@ import numpy as np
 
 POSE_TOPIC = '/ap1/localization/pose'
 GROUND_TRUTH_TOPIC = '/ground_truth/odometry'
+# map_bag prints this when it moves the map to base_link at t=0 (#162), same check as evaluate_run.
+ANCHORED = '== Map origin -> base_link'
+
 REQUIRED_TOPICS = ['/sensing/lidar/pointcloud', '/sensing/imu/data', '/tf_static', GROUND_TRUTH_TOPIC]
 SPEED_TOPIC = '/ap1/actuation/speed'
 
@@ -93,6 +96,12 @@ def bag_topics(bag):
         die(f'{bag} has no metadata.yaml; is it a rosbag2 folder?')
     info = (yaml.safe_load(meta.read_text()) or {}).get('rosbag2_bagfile_information', {})
     return {t['topic_metadata']['name'] for t in info.get('topics_with_message_count', [])}
+
+
+def map_is_anchored(run):
+    """True if map_bag moved this run's map to base_link at t=0 (#162). Checks its run.log."""
+    log = run / 'run.log'
+    return log.is_file() and ANCHORED in log.read_text(errors='replace')
 
 
 def read_mapping_origin(path):
@@ -473,6 +482,9 @@ def main(argv=None):
     for path, what in ((pcd, 'map'), (gt_tum, 'mapping ground truth')):
         if not pathlib.Path(path).is_file():
             die(f'{what} {path} not found')
+    if run and not args.pointcloud_map and not map_is_anchored(run):
+        die(f'{run.name} was mapped before #162, so its map starts at the LiDAR, not base_link. '
+            'Map the bag again with map_bag.')
 
     topics = bag_topics(bag)
     missing = [t for t in REQUIRED_TOPICS if t not in topics]

@@ -41,7 +41,8 @@ ros2 run ap1_localization ndt_bag_test \
   or a name in `maps/`. **It must be the same CARLA town as the bag.** The script uses
   its `results/map/GlobalMap.pcd` and `results/ground_truth_trajectory.tum` (the
   first pose is where the map frame sits in CARLA's world). `--pointcloud-map` and
-  `--mapping-ground-truth` override either one.
+  `--mapping-ground-truth` override either one. Runs mapped before #162 (map starting
+  at the LiDAR, not `base_link`) are refused: map the bag again with `map_bag`.
 
 It waits 25 s for the map to load (`--play-delay`; the 229 MB Town07 map takes about 19 s, and scans that arrive earlier get dropped), plays the bag at 1x (`--rate`,
 keep 1.0 when checking the rate), stops a few seconds after the bag ends, then

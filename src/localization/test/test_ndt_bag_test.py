@@ -151,3 +151,11 @@ def test_rate_check_allows_float_jitter_but_not_missed_scans():
     assert ok['checks']['NF-07 rate >= 10 Hz']
     assert not slow['checks']['NF-07 rate >= 10 Hz']
     assert slow['rate']['late_gap_pct'] == pytest.approx(100.0)
+
+
+def test_map_is_anchored_reads_run_log(tmp_path):
+    assert not nbt.map_is_anchored(tmp_path)                       # no run.log
+    (tmp_path / 'run.log').write_text('== LIO-SAM at 0.5x ==\n')
+    assert not nbt.map_is_anchored(tmp_path)                       # mapped before #162
+    (tmp_path / 'run.log').write_text('== LIO-SAM ==\n\n== Map origin -> base_link at t=0 ==\n')
+    assert nbt.map_is_anchored(tmp_path)
