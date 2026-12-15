@@ -19,6 +19,8 @@
   <exec_depend>sensor_msgs_py</exec_depend>
   <exec_depend>tf2_msgs</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-matplotlib</exec_depend>
+  <exec_depend>python3-psutil</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
   <!-- ROS command-line tools the code runs as subprocesses (not imported) -->
   <exec_depend>ros2launch</exec_depend>

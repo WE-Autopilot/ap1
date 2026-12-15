@@ -11,9 +11,11 @@ map_bag.py · Map ANY recorded bag (CARLA or kart) with LIO-SAM.
   Output:     $AP1_MAPS/<date>_<time>_<bag name>/ (/ws/maps = the repo's maps/)
                 lio_sam_params.yaml, mounts.yaml   what this run used
                 run.log                            everything printed
-                results/                           map (.pcd), trajectories (.tum), lio_sam.log
+                results/                           map (.pcd), trajectories (.tum), lio_sam.log,
+                                                   eval/ (metrics and plots, CARLA bags)
   Calls:      ap1_mapping.map_generation.run_lio_sam (LIO-SAM on the bag, via python -m),
-              summarize_run.summarize() (the summary)
+              summarize_run.summarize() (the summary),
+              evaluate_run.evaluate() (accuracy and speed, only with ground truth)
   Called by:  you; map_carla imports setup_run() and map_run()
   Needs:      ROS 2 + the workspace sourced (checked, not done for you)
   More:       map_generation/README.md (recordings folder, kart bag contract)
@@ -40,6 +42,7 @@ import sys
 import numpy as np
 import yaml
 
+from ap1_mapping.map_generation.evaluate_run import evaluate
 from ap1_mapping.map_generation.preflight import die, env_dir, require_ros, require_pkg, stop_leftovers, wait_for_exit
 from ap1_mapping.map_generation.summarize_run import summarize
 from ap1_mapping.simulation.common.carla_frames import quat_from_rpy, rot_matrix
@@ -249,7 +252,7 @@ def setup_run(run_dir, params, mounts, paper_imu):
 
 
 def map_run(run_dir, bag, rate, ground_truth, step=''):
-    """LIO-SAM on the bag, then the summary. Exits 1 if LIO-SAM fails."""
+    """LIO-SAM on the bag, then the summary and the evaluation. Exits 1 if LIO-SAM fails."""
     results = run_dir / 'results'
     print(f'\n== {step}LIO-SAM at {rate}x on {bag.name} ==')
     if not ground_truth:
@@ -278,15 +281,9 @@ def map_run(run_dir, bag, rate, ground_truth, step=''):
     print('\n== Summary ==')
     summarize(results)
 
-    # Optional: RMSE against ground truth, only with ground truth and evo installed.
-    if ground_truth and shutil.which('evo_ape'):
-        ape = subprocess.run(['evo_ape', 'tum', str(results / 'ground_truth_trajectory.tum'),
-                              str(results / 'lio_sam_optimized_trajectory.tum'),
-                              '--align', '--t_max_diff', '0.05'], capture_output=True, text=True)
-        (results / 'ape.txt').write_text(ape.stdout)
-        print('\n'.join(l for l in ape.stdout.splitlines() if re.search('rmse|max|mean', l)))
-    elif ground_truth:
-        print('(pip install evo for RMSE against ground truth)')
+    if ground_truth:
+        print('\n== Evaluation against ground truth ==')
+        evaluate(results)
 
     print(f'\nMap:     {results}/map/GlobalMap.pcd')
     print(f'Results: {results}')

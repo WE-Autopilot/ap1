@@ -32,6 +32,7 @@ setup(
             'record_bag = ap1_mapping.simulation.record_bag:main',
             'filter_bag = ap1_mapping.simulation.filter_bag:main',
             'run_lio_sam = ap1_mapping.map_generation.run_lio_sam:main',
+            'evaluate_run = ap1_mapping.map_generation.evaluate_run:main',
             'summarize_run = ap1_mapping.map_generation.summarize_run:main',
         ],
     },
