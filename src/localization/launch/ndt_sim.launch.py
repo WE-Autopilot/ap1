@@ -1,5 +1,9 @@
 """Run Autoware NDT on a filtered CARLA localization bag.
 
+localization.launch.py includes this along with dead reckoning and the pose
+publisher, so normally launch that instead (or `ros2 run ap1_localization
+ndt_bag_test` to replay and score a bag in one command).
+
 Use ground_truth_trajectory.tum and GlobalMap.pcd from the same mapping run.
 Start dead reckoning with use_sim_time:=true, then replay the localization bag
 with `ros2 bag play <filtered_bag> --clock`. The bag supplies the sensor mounts.
