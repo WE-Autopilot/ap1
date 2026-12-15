@@ -65,7 +65,8 @@ To rescore a run (after changing the scoring) without replaying:
 
 ### What the summary means
 
-- **NF-003**: horizontal error 95th percentile ≤ 0.5 m.
+- **NF-003**: horizontal error 95th percentile ≤ 0.5 m, judged **after the best fit**
+  (see below).
 - **NF-07**: pose rate ≥ 10 Hz. Until the EKF lands the pose is NDT's own, so it can't
   beat the LiDAR's 10 Hz. The check passes at ≥ 9.5 Hz (NDT kept up with the scans);
   "gaps > 0.15 s" counts scans it missed. If it fails, NDT is too slow: downsample
@@ -73,14 +74,20 @@ To rescore a run (after changing the scoring) without replaying:
 - **Mean offset** is the average estimate − truth in x, y, z. A constant offset
   points at the map frame, not NDT: for example, about +2.5 m in z would mean the
   LIO-SAM map starts at the LiDAR rather than at `base_link`.
-- Errors are measured in CARLA's world frame using the same mapping origin the relay
-  seeds from, with **no alignment**, so constant offsets count as error. If evo is
-  installed, the summary also has `evo_ape` with and without `--align` as a cross-check.
+- **In CARLA world** is the error with the pose moved into CARLA's world frame using
+  the same mapping origin the relay seeds from, with no alignment. It's shown, not
+  judged: it includes where the map sits in CARLA's world.
 - **After best fit** is the error left once the estimate is rotated and shifted to
-  best match the truth, plus that rotation and shift. It's a diagnostic, not NF-003.
-  If it's small while the main error is big, NDT is matching the map fine and the map
-  sits slightly wrong in CARLA's world: the fit's yaw, tilt and shift say by how much.
-  If it's still big, the map itself is bent (LIO-SAM drift).
+  best match the truth (like `evo_ape --align` and ML-24's `evaluate_run`), plus that
+  rotation and shift. **NF-003 is judged on this.** Since #162 the map starts at
+  `base_link` at t=0, but LIO-SAM gains about 0.7° of heading in its first metres and
+  we keep it (a real kart has no ground truth to fix it, and there the map is the
+  world). That turn alone puts a few metres between the map and CARLA far from the
+  start, with NDT doing nothing wrong. If the fit's yaw or tilt is much bigger than
+  ~1°, or its shift is metres, check the map. If the error after the fit is still
+  big, the map itself is bent (LIO-SAM drift) or NDT is off.
+- If evo is installed, the summary also has `evo_ape` with and without `--align` as a
+  cross-check (its numbers are 3D).
 
 The scoring lives in `scripts/ndt_bag_test.py` (`score()`) until ML-24's trajectory
 eval can score a pose topic. Its maths is tested without ROS:

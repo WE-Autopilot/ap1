@@ -20,22 +20,24 @@ ndt_bag_test · Replay a CARLA bag through localization and score the pose (ML-3
   Exit:     0 both requirements met, 1 a requirement failed, 2 the test didn't run
 
 What it checks:
-  NF-003  horizontal error 95th percentile <= 0.5 m
+  NF-003  horizontal error 95th percentile <= 0.5 m, after the best rigid fit (see below)
   NF-07   /ap1/localization/pose at >= 10 Hz (keep --rate 1.0 when measuring this). Until the
           EKF lands the pose is NDT's, capped by the 10 Hz LiDAR, so this passes at >= 9.5 Hz
           (NDT kept up with the scans) and the summary also reports missed scans.
 It also reports RMSE, max, mean offset, yaw error and how long NDT took to start.
 
 Scoring is done here until ML-24's trajectory eval can score a pose topic; then
-score() should call it instead. Poses are compared in CARLA's world frame using the
-same mapping origin the TF relay seeds from, with no extra alignment, so a constant
-offset shows up as error (evo's --align would hide it). If evo is installed, its
-evo_ape numbers with and without --align are added to the summary as a cross-check.
+score() should call it instead. Poses are moved into CARLA's world frame using the
+same mapping origin the TF relay seeds from, and the error there is reported as is.
 
-The summary also shows the error after the best rigid fit (rotation + shift) of the
-estimate onto the truth, and that fit itself. It's a diagnostic, not the requirement:
-if the aligned error is small, NDT matches the map and the map is just placed wrong
-in CARLA's world (map origin, tilt or heading); the fit says by how much.
+NF-003 is judged after the best rigid fit (rotation + shift) of the estimate onto the
+truth, like evo_ape --align and ML-24's evaluate_run. Since #162 the map starts at
+base_link at t=0, but LIO-SAM picks up ~0.7 deg of heading error in its first metres
+and we keep it: a real kart has no ground truth to correct it with, and on the kart
+the map is the world. That turn puts metres of error between the map and CARLA's
+world without NDT doing anything wrong, so the unaligned numbers are shown but not
+judged. The fit's yaw, tilt and shift are printed. If evo is installed, its evo_ape
+numbers with and without --align are added to the summary as a cross-check.
 """
 import argparse
 import datetime
@@ -56,6 +58,7 @@ REQUIRED_TOPICS = ['/sensing/lidar/pointcloud', '/sensing/imu/data', '/tf_static
 SPEED_TOPIC = '/ap1/actuation/speed'
 
 MAX_P95_XY_M = 0.5      # NF-003
+NF003 = 'NF-003 xy p95 <= 0.5 m (after best fit)'
 MIN_RATE_HZ = 10.0      # NF-07
 # Until the EKF lands, the pose comes straight from NDT, so it can't beat the LiDAR's
 # 10 Hz: any dropped scan puts it under. 5% slack means "NDT keeps up with the scans".
@@ -267,7 +270,7 @@ def aligned_stats(est_world, gt):
     """Error left after the best rigid fit of the estimate onto the truth, and the fit."""
     mask, gt_pos, _ = associate(est_world, gt)
     if mask.sum() < 3:
-        return {'matched': int(mask.sum())}
+        return {'matched': 0}
     est = est_world[mask, 1:4]
     r, t = rigid_fit(est, gt_pos)
     d = est @ r.T + t - gt_pos
@@ -282,6 +285,7 @@ def aligned_stats(est_world, gt):
         'fit_yaw_deg': float(np.degrees(np.arctan2(r[1, 0], r[0, 0]))),
         'fit_tilt_deg': float(np.degrees(np.arccos(np.clip(r[2, 2], -1.0, 1.0)))),
         'fit_shift_at_mean_m': [float(v) for v in (gt_pos.mean(axis=0) - est.mean(axis=0))],
+        '_times': est_world[mask, 0], '_xy': xy,
     }
 
 
@@ -296,9 +300,9 @@ def score_arrays(est_map, gt, origin):
     est_world = to_world(est_map, origin) if len(est_map) else est_map
     summary['error'] = error_stats(est_world, gt) if len(est_map) and len(gt) else {'matched': 0}
     summary['aligned'] = aligned_stats(est_world, gt) if len(est_map) and len(gt) else {'matched': 0}
-    err, rate = summary['error'], summary['rate']
+    aligned, rate = summary['aligned'], summary['rate']
     summary['checks'] = {
-        'NF-003 xy p95 <= 0.5 m': bool(err.get('matched') and err['xy_p95_m'] <= MAX_P95_XY_M),
+        NF003: bool(aligned.get('matched') and aligned['xy_p95_m'] <= MAX_P95_XY_M),
         'NF-07 rate >= 10 Hz': bool(rate['mean_hz'] >= MIN_RATE_HZ * RATE_TOLERANCE),
     }
     return summary, est_world
@@ -333,7 +337,7 @@ def break_at_gaps(times, *columns, gap_s=0.5):
     return [np.insert(np.asarray(c, dtype=float), cut, np.nan) for c in (times, *columns)]
 
 
-def plot(test_dir, est_world, gt, err):
+def plot(test_dir, est_world, gt, err, aligned):
     try:
         import matplotlib
         matplotlib.use('Agg')
@@ -350,7 +354,10 @@ def plot(test_dir, est_world, gt, err):
     top.legend()
     if err.get('matched'):
         t, xy = break_at_gaps(err['_times'] - gt[0, 0], err['_xy'])
-        bottom.plot(t, xy)
+        bottom.plot(t, xy, color='0.6', linewidth=1, label='in CARLA world')
+        if aligned.get('matched'):
+            t, xy = break_at_gaps(aligned['_times'] - gt[0, 0], aligned['_xy'])
+            bottom.plot(t, xy, label='after best fit (NF-003)')
         bottom.axhline(MAX_P95_XY_M, linestyle='--', color='0.5', label='0.5 m (NF-003, 95th pct)')
         bottom.set_xlabel('bag time (s)')
         bottom.set_ylabel('horizontal error (m)')
@@ -375,7 +382,8 @@ def format_summary(summary, inputs):
                      f'{summary["covered_s"]:.0f} s of {summary["bag_s"]:.0f} s')
     if e.get('matched'):
         ox, oy, oz = e['mean_offset_xyz_m']
-        lines += [f'Horizontal err: p95 {e["xy_p95_m"]:.3f} m, RMSE {e["xy_rmse_m"]:.3f} m, '
+        lines += ['In CARLA world (map placement included, not judged):',
+                  f'Horizontal err: p95 {e["xy_p95_m"]:.3f} m, RMSE {e["xy_rmse_m"]:.3f} m, '
                   f'mean {e["xy_mean_m"]:.3f} m, max {e["xy_max_m"]:.3f} m  ({e["matched"]} poses)',
                   f'3D err:         p95 {e["3d_p95_m"]:.3f} m, RMSE {e["3d_rmse_m"]:.3f} m',
                   f'Mean offset:    x {ox:+.3f}  y {oy:+.3f}  z {oz:+.3f} m (estimate - truth)',
@@ -384,11 +392,12 @@ def format_summary(summary, inputs):
         if a.get('matched', 0) >= 3:
             sx, sy, sz = a['fit_shift_at_mean_m']
             lines += ['',
-                      f'After best fit: horizontal p95 {a["xy_p95_m"]:.3f} m, RMSE {a["xy_rmse_m"]:.3f} m, '
+                      'After best fit (judged for NF-003):',
+                      f'Horizontal err: p95 {a["xy_p95_m"]:.3f} m, RMSE {a["xy_rmse_m"]:.3f} m, '
                       f'max {a["xy_max_m"]:.3f} m; 3D RMSE {a["3d_rmse_m"]:.3f} m',
                       f'  fit: yaw {a["fit_yaw_deg"]:+.2f} deg, tilt {a["fit_tilt_deg"]:.2f} deg, '
                       f'shift x {sx:+.2f}  y {sy:+.2f}  z {sz:+.2f} m',
-                      '  (diagnostic, not NF-003: small here but big above = map placed wrong in the world)']
+                      '  (big above but small here = the map is turned or shifted vs CARLA, not NDT error)']
         if e['xy_mean_m'] > 20.0:
             lines.append('  !! error is tens of metres: check the map and the bag are from the same CARLA town')
     else:
@@ -407,11 +416,12 @@ def score(test_dir, inputs):
     text = format_summary(summary, inputs)
     if len(est_world) and len(gt):
         text += '\n\n' + evo_crosscheck(test_dir)
-        png = plot(test_dir, est_world, gt, summary['error'])
+        png = plot(test_dir, est_world, gt, summary['error'], summary['aligned'])
         text += f'\n\nPlot: {png}' if png else '\n\n(no matplotlib: no plot)'
     (test_dir / 'summary.txt').write_text(text + '\n')
-    public = {k: v for k, v in summary.items() if k != 'error'}
-    public['error'] = {k: v for k, v in summary['error'].items() if not k.startswith('_')}
+    public = {k: v for k, v in summary.items() if k not in ('error', 'aligned')}
+    for key in ('error', 'aligned'):
+        public[key] = {k: v for k, v in summary[key].items() if not k.startswith('_')}
     (test_dir / 'summary.json').write_text(json.dumps(public, indent=2) + '\n')
     print('\n' + text)
     print(f'\nResults: {test_dir}')

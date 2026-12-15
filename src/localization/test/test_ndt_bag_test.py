@@ -86,7 +86,8 @@ def test_lateral_offset_fails_nf003():
     est = circle_drive(np.arange(0.05, 29.9, 0.1), outward=0.6)   # 0.6 m outside the true path
     summary, _ = nbt.score_arrays(from_world(est, ORIGIN), gt, ORIGIN)
     assert summary['error']['xy_p95_m'] == pytest.approx(0.6, abs=0.01)
-    assert not summary['checks']['NF-003 xy p95 <= 0.5 m']
+    assert summary['aligned']['xy_p95_m'] > 0.5    # a fit can't straighten a path of the wrong shape
+    assert not summary['checks'][nbt.NF003]
 
 
 def test_aligned_error_removes_a_rotated_map():
@@ -97,6 +98,7 @@ def test_aligned_error_removes_a_rotated_map():
     assert summary['error']['xy_p95_m'] > 1.0
     assert summary['aligned']['xy_p95_m'] < 0.01
     assert abs(summary['aligned']['fit_yaw_deg']) == pytest.approx(2.0, abs=0.05)
+    assert summary['checks'][nbt.NF003]    # judged after the fit, so a turned map still passes
 
 
 def test_rate_stats_counts_gaps():
