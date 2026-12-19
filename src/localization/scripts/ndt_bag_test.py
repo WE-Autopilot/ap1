@@ -131,6 +131,9 @@ def run_launch(inputs, run_dir, play_delay_s, foxglove=False):
            f'mapping_ground_truth:={inputs["mapping_ground_truth"]}',
            f'output:={run_dir / "run_bag"}', f'rate:={inputs["rate"]}',
            f'play_delay_s:={play_delay_s}', f'foxglove:={str(foxglove).lower()}']
+    for key in ('ndt_params', 'initial_offset_x', 'duration'):
+        if key in inputs:
+            cmd.append(f'{key}:={inputs[key]}')
     if foxglove:
         print(f'Foxglove: connect to ws://127.0.0.1:8765 in the next {play_delay_s:.0f} s '
               '(fixed frame map, follow base_link)', flush=True)
@@ -452,6 +455,9 @@ def parse_args(argv=None):
     p.add_argument('--mapping-ground-truth', type=pathlib.Path,
                    help='override the mapping ground truth (.tum) that sets the map origin')
     p.add_argument('--rate', type=float, default=1.0, help='playback rate (default 1.0; keep it for NF-07)')
+    p.add_argument('--ndt-params', type=pathlib.Path, help='NDT parameter YAML override')
+    p.add_argument('--initial-offset-x', type=float, default=0.0, help='initial map-to-odom x error (m)')
+    p.add_argument('--duration', type=float, default=-1.0, help='playback duration in seconds (-1 for full bag)')
     p.add_argument('--play-delay', type=float, default=25.0,
                    help='seconds to wait for the map to load before playing (default 25; the Town07 map takes ~19 s)')
     p.add_argument('--foxglove', action='store_true',
@@ -509,7 +515,9 @@ def main(argv=None):
     test_dir.mkdir(parents=True)
     inputs = {'bag': str(bag), 'pointcloud_map': str(pathlib.Path(pcd).resolve()),
               'mapping_ground_truth': str(pathlib.Path(gt_tum).resolve()), 'mapping_origin': origin,
-              'rate': args.rate}
+              'rate': args.rate, 'initial_offset_x': args.initial_offset_x, 'duration': args.duration}
+    if args.ndt_params:
+        inputs['ndt_params'] = str(args.ndt_params.expanduser().resolve())
     (test_dir / 'inputs.json').write_text(json.dumps(inputs, indent=2) + '\n')
 
     if args.foxglove and subprocess.run(['ros2', 'pkg', 'prefix', 'foxglove_bridge'],
