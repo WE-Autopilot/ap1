@@ -1,0 +1,22 @@
+# Default settings for simulation/bridge/sumo_bridge_node.py.
+# Mirrors simulation/config/carla_bridge.yaml so the AP1.26 ICD contract is identical.
+
+map: sumo_planning_suite_v0.1
+tick_s: 0.02                      # 50 Hz synchronous simulation step
+vehicle: ap1_ego
+spawn_point: 0
+
+max_speed_mps: 3.0                # AP1 low-speed operating cap (0-3 m/s)
+delta_max_rad: 0.70               # max front-wheel steering angle (rad)
+watchdog_timeout_s: 0.25          # sim-time control command freshness timeout (s)
+objects_max_range_m: 80.0         # horizontal range gate for /ap1/localization/objects (m)
+
+pacing_mode: realtime             # realtime (max_rtf cap) or lockstep (deterministic CI)
+max_rtf: 10.0                     # fast headless execution by default
+settle_s: 0.0                     # no suspension drop needed in SUMO
+pose_publish_divisor: 5           # 50 Hz / 5 = 10 Hz for map->odom, pose, objects
+
+map_frame: map
+odom_frame: odom
+base_frame: base_link
+follow_camera: false

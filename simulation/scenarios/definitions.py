@@ -121,19 +121,114 @@ SCENARIO_S5 = ScenarioSpec(
     ),
 )
 
+SCENARIO_S6 = ScenarioSpec(
+    scenario_id="S6",
+    name="Lead-Vehicle Following & Slowdown (SUMO)",
+    description=(
+        "A slower SUMO traffic vehicle travels ahead on the west approach toward the "
+        "intersection; ego matches speed with >= 1.5 m clearance and zero collisions."
+    ),
+    start_stop="stop_a",
+    goal_stop="stop_b",
+    timeout_sim_s=200.0,
+    thresholds=ScenarioThresholds(
+        min_obstacle_clearance_m=1.5,
+    ),
+    spawn_actors=(
+        {
+            "role": "lead_vehicle",
+            "blueprint": "vehicle.tesla.model3",
+            "route_id": "r_w2e",
+            "trigger_s_m": 2.0,
+            "offset_ahead_m": 16.0,
+            "depart_pos": 24.0,
+            "speed_mps": 1.4,
+            "clear_after_s": 40.0,
+        },
+    ),
+)
+
+SCENARIO_S7 = ScenarioSpec(
+    scenario_id="S7",
+    name="All-Way Stop Cross-Traffic Yielding (SUMO)",
+    description=(
+        "SUMO cross-traffic vehicle enters the all-way-stop intersection from the south "
+        "approach while ego approaches from the west; ego dwells at stop line and yields cleanly."
+    ),
+    start_stop="stop_a",
+    goal_stop="stop_b",
+    timeout_sim_s=220.0,
+    thresholds=ScenarioThresholds(
+        min_stop_line_dwell_s=1.5,
+        min_obstacle_clearance_m=1.0,
+    ),
+    spawn_actors=(
+        {
+            "role": "cross_traffic_vehicle",
+            "blueprint": "vehicle.tesla.model3",
+            "route_id": "r_s2n",
+            "trigger_s_m": 15.0,
+            "depart_pos": 25.0,
+            "speed_mps": 2.2,
+            "clear_after_s": 35.0,
+        },
+    ),
+)
+
+SCENARIO_S8 = ScenarioSpec(
+    scenario_id="S8",
+    name="Dynamic Crossing Pedestrian Cut-In (SUMO)",
+    description=(
+        "A crossing pedestrian steps laterally across ego's approach corridor; "
+        "ego brakes smoothly below 0.1 m/s with >= 1.0 m clearance and resumes once clear."
+    ),
+    start_stop="stop_a",
+    goal_stop="stop_b",
+    timeout_sim_s=200.0,
+    thresholds=ScenarioThresholds(
+        min_obstacle_clearance_m=1.0,
+        require_yield_below_mps=0.1,
+    ),
+    spawn_actors=(
+        {
+            "role": "cutin_pedestrian",
+            "blueprint": "walker.pedestrian.0001",
+            "trigger_s_m": 18.0,
+            "offset_ahead_m": 11.0,
+            "lateral_offset_m": 3.0,
+            "cross_speed_mps": 1.2,
+            "clear_after_s": 6.0,
+        },
+    ),
+)
+
 SCENARIO_REGISTRY: Dict[str, ScenarioSpec] = {
     s.scenario_id: s
     for s in (SCENARIO_S1, SCENARIO_S2, SCENARIO_S3, SCENARIO_S4, SCENARIO_S5)
 }
 
+SUMO_SCENARIO_REGISTRY: Dict[str, ScenarioSpec] = {
+    s.scenario_id: s for s in (SCENARIO_S6, SCENARIO_S7, SCENARIO_S8)
+}
+
+ALL_SCENARIO_REGISTRY: Dict[str, ScenarioSpec] = {
+    **SCENARIO_REGISTRY,
+    **SUMO_SCENARIO_REGISTRY,
+}
+
 
 def get_scenario(scenario_id: str) -> ScenarioSpec:
     key = scenario_id.strip().upper()
-    if key not in SCENARIO_REGISTRY:
-        valid = ", ".join(sorted(SCENARIO_REGISTRY))
+    if key not in ALL_SCENARIO_REGISTRY:
+        valid = ", ".join(sorted(ALL_SCENARIO_REGISTRY))
         raise KeyError(f"Unknown scenario '{scenario_id}'. Valid scenarios: {valid}")
-    return SCENARIO_REGISTRY[key]
+    return ALL_SCENARIO_REGISTRY[key]
 
 
-def list_scenarios() -> List[ScenarioSpec]:
-    return [SCENARIO_REGISTRY[k] for k in sorted(SCENARIO_REGISTRY)]
+def list_scenarios(*, include_sumo: bool = False) -> List[ScenarioSpec]:
+    reg = ALL_SCENARIO_REGISTRY if include_sumo else SCENARIO_REGISTRY
+    return [reg[k] for k in sorted(reg)]
+
+
+def list_sumo_scenarios() -> List[ScenarioSpec]:
+    return [SUMO_SCENARIO_REGISTRY[k] for k in sorted(SUMO_SCENARIO_REGISTRY)]

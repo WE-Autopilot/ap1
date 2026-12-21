@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<routes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/routes_file.xsd">
+    <!-- Ego vehicle type (controlled externally via moveToXY) -->
+    <vType id="ap1_ego" vClass="passenger" length="4.5" width="1.9" height="1.5"
+           maxSpeed="3.5" accel="2.5" decel="4.0" color="0,160,255"/>
+    <!-- Background passenger vehicle type -->
+    <vType id="bg_sedan" vClass="passenger" length="4.5" width="1.9" height="1.5"
+           maxSpeed="3.0" accel="1.8" decel="3.5" sigma="0.2" color="220,180,40"/>
+    <!-- Pedestrian type for crossing scenarios -->
+    <vType id="bg_ped" vClass="pedestrian" length="0.6" width="0.6" height="1.7"
+           maxSpeed="1.4" color="240,80,80"/>
+
+    <!-- Standard routes across the 4-way all-way-stop intersection -->
+    <route id="r_w2n" edges="W2C C2N"/>
+    <route id="r_w2e" edges="W2C C2E"/>
+    <route id="r_s2n" edges="S2C C2N"/>
+    <route id="r_e2w" edges="E2C C2W"/>
+    <route id="r_n2s" edges="N2C C2S"/>
+</routes>

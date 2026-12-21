@@ -9,6 +9,7 @@ src/external/
 *.osm
 waypoints.csv
 !src/planning/test/fixtures/**/*.osm
+!simulation/maps/sumo_planning_suite_v0.1/map.osm
 
 # build artifacts
 build/
