@@ -1,0 +1,18 @@
+{
+  "bundle_name": "sumo_planning_suite_v0.1",
+  "carla_map": "sumo:network.net",
+  "carla_version": "sumo",
+  "spawn_point_index": 0,
+  "origin_in_carla_ros": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0,
+    "yaw_rad": 0.0
+  },
+  "pcd_file": "",
+  "passenger_stops": [
+    "stop_a",
+    "stop_b"
+  ],
+  "osm_sha256": "7a6d4007708b5c898db6aa0f7f0bef9cf0ceb1e15b46f611bc78917589e89873"
+}
