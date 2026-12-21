@@ -6,6 +6,8 @@ on:
       - "docker/**"
       - "modules/docker-compose*.yaml"
       - "src/planning/**"
+      - "simulation/**"
+      - "scripts/run_sumo_sim.sh"
       - ".dockerignore"
       - "src/msgs/**"
       - ".github/workflows/planning-images.yml"
@@ -18,6 +20,8 @@ on:
       - "docker/**"
       - "modules/docker-compose*.yaml"
       - "src/planning/**"
+      - "simulation/**"
+      - "scripts/run_sumo_sim.sh"
       - ".dockerignore"
       - "src/msgs/**"
       - ".github/workflows/planning-images.yml"
@@ -103,6 +107,26 @@ jobs:
                 proposer_mode:=mock \
                 enable_viz:=false || rc=$?
               test "$rc" -eq 124'
+
+      - name: SUMO closed-loop planning SIL suite (S1, S6)
+        if: matrix.variant == 'cpu'
+        run: |
+          docker run --rm --user root \
+            -v "$PWD/simulation:/opt/ap1/simulation:ro" \
+            -v "$PWD/scripts:/opt/ap1/scripts:ro" \
+            "$IMAGE:$VARIANT" bash -c '
+              set -eo pipefail
+              apt-get update && apt-get install -y --no-install-recommends sumo
+              export SUMO_HOME=/usr/share/sumo
+              export PYTHONPATH="/opt/ap1:/usr/share/sumo/tools:${PYTHONPATH:-}"
+              python3 -c "from ap1_planning.map import Lanelet2MapView; Lanelet2MapView.from_directory(\"/opt/ap1/simulation/maps/sumo_planning_suite_v0.1\")"
+              /opt/ap1/scripts/run_sumo_sim.sh \
+                --mode mock \
+                --control-source trajectory \
+                --map-bundle /opt/ap1/simulation/maps/sumo_planning_suite_v0.1 \
+                --suite S1,S6 \
+                --rtf 20.0 \
+                --out-prefix /tmp/ci_sumo'
 
       - name: Log in to GHCR
         if: env.PUSH == 'true'
