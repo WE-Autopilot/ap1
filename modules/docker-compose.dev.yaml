@@ -72,6 +72,8 @@ services:
     volumes:
       - ../src/msgs:/ws/src/msgs
       - ../src/planning:/ws/src/planning
+      - ../simulation:/ws/simulation
+      - ../scripts:/ws/scripts
       - planning-build:/ws/build
       - planning-install:/ws/install
       - planning-log:/ws/log
@@ -92,6 +94,8 @@ services:
       - ../src/perception:/ws/src/perception
       - ../src/control:/ws/src/control
       - ../src/planning:/ws/src/planning
+      - ../simulation:/ws/simulation
+      - ../scripts:/ws/scripts
       - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
       - all-build-cpu:/ws/build
       - all-install-cpu:/ws/install
@@ -110,6 +114,8 @@ services:
       - ../src/perception:/ws/src/perception
       - ../src/control:/ws/src/control
       - ../src/planning:/ws/src/planning
+      - ../simulation:/ws/simulation
+      - ../scripts:/ws/scripts
       - ../docker/config/pyproject-mask.toml:/ws/src/perception/pyproject.toml:ro
       - all-build-gpu:/ws/build
       - all-install-gpu:/ws/install
