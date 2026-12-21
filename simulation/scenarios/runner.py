@@ -115,6 +115,7 @@ def run_live_scenario(
     map_bundle_dir: Path,
     proposer_mode: str,
     enable_candidate_relay: bool = False,
+    planning_only: bool = False,
 ) -> ScenarioResult:
     """Execute a single scenario against a running CARLA bridge + PnC stack."""
     import rclpy
@@ -269,7 +270,7 @@ def run_live_scenario(
                 now_ns > 0
                 and state["pose"] is not None
                 and state["plan_alive"]
-                and state["ctrl_alive"]
+                and (planning_only or state["ctrl_alive"])
                 and cmd_pub.get_subscription_count() > 0
                 and fault_pub.get_subscription_count() > 0
             ):
@@ -361,6 +362,16 @@ def run_live_scenario(
                         "offset_ahead_m": float(actor_cfg.get("offset_ahead_m", 12.0)),
                         "clear_after_s": float(actor_cfg.get("clear_after_s", 6.0)),
                     }
+                    for opt_key in (
+                        "role",
+                        "route_id",
+                        "depart_pos",
+                        "speed_mps",
+                        "lateral_offset_m",
+                        "cross_speed_mps",
+                    ):
+                        if opt_key in actor_cfg:
+                            payload[opt_key] = actor_cfg[opt_key]
                     fault_pub.publish(String(data=json.dumps(payload)))
                     spawned_actors.add(idx)
 
@@ -482,13 +493,24 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser.add_argument("--out-json", type=Path, default=None)
     parser.add_argument("--out-md", type=Path, default=None)
     parser.add_argument("--enable-candidate-relay", action="store_true")
+    parser.add_argument(
+        "--planning-only",
+        action="store_true",
+        help="Do not require /ap1/control/diagnostics (for SUMO --control-source trajectory).",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parse_args(argv)
-    if args.suite.strip().lower() == "all":
+    suite_key = args.suite.strip().lower()
+    if suite_key == "all":
         specs = list_scenarios()
+    elif suite_key == "sumo":
+        specs = [
+            get_scenario(sid)
+            for sid in ("S1", "S2", "S4", "S5", "S6", "S7", "S8")
+        ]
     else:
         specs = [get_scenario(s) for s in args.suite.split(",") if s.strip()]
 
@@ -503,6 +525,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 map_bundle_dir=args.map_bundle_dir,
                 proposer_mode=args.proposer_mode,
                 enable_candidate_relay=args.enable_candidate_relay or spec.scenario_id == "S5",
+                planning_only=args.planning_only,
             )
             results.append(res)
     finally:
