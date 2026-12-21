@@ -3,6 +3,7 @@
 Containerized build and dev environment for AP1 modules, modelled on
 [WATonomous' wato_monorepo](https://github.com/WATonomous/wato_monorepo).
 Modules with Docker services are defined in `modules/`. Use `ap1_setup.sh` for native setup.
+For an overview of when to use dev, testing, and production containers across all modules, see [Container Workflows](../docs/containers.md).
 To inspect a live ROS graph, see the [Foxglove guide](../docs/foxglove.md).
 
 Perception images come in two variants built from the same files:
