@@ -11,6 +11,7 @@ ICD #11) and the `map → odom → base_link` TF tree (ICD #12). Design: Localiz
 | `dead_reckoning_node` | `odom → base_link` from IMU yaw rate + `/ap1/actuation/speed` |
 | `ndt_tf_relay` | Feeds Autoware NDT one scan at a time with a TF-based guess, turns each match into `map → odom`. Seeds the first pose from CARLA ground truth (sim only for now). |
 | `localization_node` | Republishes NDT's pose on `/ap1/localization/pose` |
+| `ndt_health_node` | Tells P&C when to trust the pose, on `/ap1/localization/health` (see below) |
 | Autoware `ndt_scan_matcher`, `pointcloud_map_loader` | Scan matching and the map (apt packages, not built here) |
 
 ## Launch files
@@ -18,9 +19,42 @@ ICD #11) and the `map → odom → base_link` TF tree (ICD #12). Design: Localiz
 | File | Starts |
 |---|---|
 | `localization.launch.py` | Everything above, plus static sensor TFs when `mounts_file` is set |
-| `ndt_sim.launch.py` | Map loader, NDT and the relay (included by the main launch) |
+| `ndt_sim.launch.py` | Map loader, NDT, the relay and the health node (included by the main launch) |
 | `map_loader.launch.py` | Just the map |
 | `ndt_bag_test.launch.py` | The main launch + bag playback + recording, for the bag test below |
+
+## Health
+
+`/ap1/localization/health` (`diagnostic_msgs/DiagnosticArray`, 10 Hz, ICD #14) has one status,
+`localization: ndt`. A scan is good when its NVTL is at least `nvtl_threshold` (2.8) and NDT
+stopped before `max_iterations`.
+
+| Level | When |
+|---|---|
+| OK | The last scan was good |
+| WARN | 1 or 2 bad scans in a row |
+| ERROR | 3 or more bad scans in a row, or no good scan yet. Don't use the pose. |
+
+Its key/values are the last scan's `nvtl`, `iterations` and `converged` (`true` if the scan
+was good by the rule above).
+
+**Why 2.8.** Tested on Town07 laps of about 27 minutes:
+
+| Map and bag | False ERRORs with 2.8 |
+|---|---|
+| Same CARLA version (4 laps) | 0 |
+| Different versions, 0.9.16 and 1.0 (3 laps) | 17 to 30 per lap, with the pose still accurate |
+
+- **The map must match the scene.** On a map from the other version, NVTL drops to about 2.1
+  in places. Check the threshold again for a new map, simulator version or LiDAR, and set
+  it with the `nvtl_threshold` launch argument.
+- **Not higher:** the ticket's 1st percentile of the clean run (3.01) gives 12 false ERRORs on
+  the spawn5 bag, because low scans come in clusters. Above 2.868 there is at least one.
+- **OK doesn't prove the pose is right.** After a 5 to 8 m offset, NDT briefly matched the wrong
+  place with NVTL up to about 3, and the status said OK. 2 m offsets never did this.
+
+It only judges the scans NDT ran on: if NDT stops publishing, the last status repeats.
+The 10 Hz follows the ROS clock, so in simulation nothing is sent while `/clock` is stopped.
 
 ## NDT bag test
 
@@ -60,7 +94,7 @@ transforms. The results bag can also be opened in Foxglove afterwards (no scans 
 | `summary.txt` / `summary.json` | The numbers and the two checks |
 | `overlay.png` | NDT's path over the true path, and horizontal error over time |
 | `estimate_world.tum`, `ground_truth.tum` | Both trajectories in CARLA's world frame (for evo or ML-24) |
-| `run_bag/` | Results bag: pose, ground truth, NDT pose/guess/debug topics, TF |
+| `run_bag/` | Results bag: pose, health, ground truth, NDT pose/guess/debug topics, TF |
 | `run.log`, `inputs.json` | Launch output, and what the run used |
 
 To rescore a run (after changing the scoring) without replaying:

@@ -36,7 +36,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-# What the results bag keeps: output (ICD #11), ground truth, NDT in/out, TF, and NDT's
+# What the results bag keeps: output (ICD #11, #14), ground truth, NDT in/out, TF, and NDT's
 # debug topics (iterations, score, run time) wherever Autoware publishes them.
 # What the stack needs from the bag. Leaving out /ground_truth/tf matters: it is
 # carla_map -> base_link, and tools that read every TF topic (Foxglove) would then
@@ -50,7 +50,7 @@ PLAY_TOPICS = [
 ]
 
 RECORD_REGEX = (
-    r'^/(ap1/localization/pose'
+    r'^/(ap1/localization/(pose|health)'
     r'|ground_truth/odometry'
     r'|localization/ndt/(pose|pose_with_covariance|initial_guess)'
     r'|tf|tf_static'
