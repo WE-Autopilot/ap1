@@ -111,7 +111,6 @@ def _nodes(context):
 
 def generate_launch_description():
     share = Path(get_package_share_directory('ap1_localization'))
-    matcher_share = Path(get_package_share_directory('autoware_ndt_scan_matcher'))
     return LaunchDescription([
         DeclareLaunchArgument('mapping_ground_truth', description='Mapping run TUM trajectory'),
         DeclareLaunchArgument('use_sim_time', default_value='true'),
@@ -124,7 +123,7 @@ def generate_launch_description():
         DeclareLaunchArgument('initial_offset_y', default_value='0.0',
                               description='Offset test: initial map -> odom error in y [m]'),
         DeclareLaunchArgument(
-            'ndt_params', default_value=str(matcher_share / 'config' / 'ndt_scan_matcher.param.yaml')),
+            'ndt_params', default_value=str(share / 'config' / 'ndt_scan_matcher.param.yaml')),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(str(share / 'launch' / 'map_loader.launch.py')),
         ),
