@@ -52,6 +52,8 @@ PLAY_TOPICS = [
 RECORD_REGEX = (
     r'^/(ap1/localization/pose'
     r'|ground_truth/odometry'
+    r'|odometry/filtered'
+    r'|localization/wheel_twist'
     r'|localization/ndt/(pose|pose_with_covariance|initial_guess)'
     r'|tf|tf_static'
     r'|diagnostics'
@@ -68,7 +70,7 @@ def generate_launch_description():
         output='screen',
     )
     play = ExecuteProcess(
-        cmd=['ros2', 'bag', 'play', LaunchConfiguration('bag'), '--clock',
+        cmd=['ros2', 'bag', 'play', LaunchConfiguration('bag'), '--clock', '200',
              '--rate', LaunchConfiguration('rate'), '--topics', *PLAY_TOPICS],
         output='screen',
     )
@@ -87,6 +89,8 @@ def generate_launch_description():
                               description='Wall time to keep recording after the bag ends'),
         DeclareLaunchArgument('foxglove', default_value='false',
                               description='Also start the Foxglove bridge (ws://127.0.0.1:8765)'),
+        DeclareLaunchArgument('odom_source', default_value='ekf',
+                              description='Odometry source for odom -> base_link: ekf or dead_reckoning'),
 
         # Optional viewer. foxglove_bridge isn't a package dependency, so the localization
         # image doesn't need it; the script checks it's installed before asking for it.
@@ -104,6 +108,7 @@ def generate_launch_description():
                 'use_sim_time': 'true',
                 'pointcloud_map': LaunchConfiguration('pointcloud_map'),
                 'mapping_ground_truth': LaunchConfiguration('mapping_ground_truth'),
+                'odom_source': LaunchConfiguration('odom_source'),
             }.items(),
         ),
         record,

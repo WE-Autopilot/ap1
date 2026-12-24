@@ -8,7 +8,9 @@ ICD #11) and the `map → odom → base_link` TF tree (ICD #12). Design: Localiz
 
 | Node | What it does |
 |---|---|
-| `dead_reckoning_node` | `odom → base_link` from IMU yaw rate + `/ap1/actuation/speed` |
+| `speed_to_twist_node` | Adapts `/ap1/actuation/speed` (`FloatStamped`) to `TwistWithCovarianceStamped` in `base_link` (`vx = speed`, `vy = 0`) for the EKF |
+| `robot_localization` `ekf_node` | Default `odom → base_link` at 100 Hz (`config/ekf_odom.yaml`), fusing IMU yaw rate + wheel speed twist (apt package, not built here) |
+| `dead_reckoning_node` | ML-39 `odom → base_link` dead-reckoning baseline, selectable with `odom_source:=dead_reckoning` (or `--odom-source dead_reckoning`) for comparison |
 | `ndt_tf_relay` | Feeds Autoware NDT one scan at a time with a TF-based guess, turns each match into `map → odom`. Seeds the first pose from CARLA ground truth (sim only for now). |
 | `localization_node` | Republishes NDT's pose on `/ap1/localization/pose` |
 | Autoware `ndt_scan_matcher`, `pointcloud_map_loader` | Scan matching and the map (apt packages, not built here) |

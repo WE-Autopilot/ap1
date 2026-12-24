@@ -130,7 +130,8 @@ def run_launch(inputs, run_dir, play_delay_s, foxglove=False):
            f'bag:={inputs["bag"]}', f'pointcloud_map:={inputs["pointcloud_map"]}',
            f'mapping_ground_truth:={inputs["mapping_ground_truth"]}',
            f'output:={run_dir / "run_bag"}', f'rate:={inputs["rate"]}',
-           f'play_delay_s:={play_delay_s}', f'foxglove:={str(foxglove).lower()}']
+           f'play_delay_s:={play_delay_s}', f'foxglove:={str(foxglove).lower()}',
+           f'odom_source:={inputs.get("odom_source", "ekf")}']
     if foxglove:
         print(f'Foxglove: connect to ws://127.0.0.1:8765 in the next {play_delay_s:.0f} s '
               '(fixed frame map, follow base_link)', flush=True)
@@ -386,6 +387,7 @@ def format_summary(summary, inputs):
     r, e = summary['rate'], summary['error']
     lines = [f'NDT bag test: {pathlib.Path(inputs["bag"]).name}',
              f'  map:   {inputs["pointcloud_map"]}',
+             f'  odom:  {inputs.get("odom_source", "dead_reckoning")}',
              f'  rate:  {inputs["rate"]}x', '']
     lines.append(f'Pose rate:      {r["mean_hz"]:.1f} Hz over {r["poses"]} poses'
                  + (f', longest gap {r["max_gap_s"]:.2f} s, {r["late_gap_pct"]:.1f}% of gaps > '
@@ -452,6 +454,8 @@ def parse_args(argv=None):
     p.add_argument('--mapping-ground-truth', type=pathlib.Path,
                    help='override the mapping ground truth (.tum) that sets the map origin')
     p.add_argument('--rate', type=float, default=1.0, help='playback rate (default 1.0; keep it for NF-07)')
+    p.add_argument('--odom-source', choices=('ekf', 'dead_reckoning'), default='ekf',
+                   help='odometry source for odom -> base_link (default ekf)')
     p.add_argument('--play-delay', type=float, default=25.0,
                    help='seconds to wait for the map to load before playing (default 25; the Town07 map takes ~19 s)')
     p.add_argument('--foxglove', action='store_true',
@@ -497,8 +501,8 @@ def main(argv=None):
     if missing:
         die(f'{bag.name} is missing {", ".join(missing)}: use a filtered CARLA bag (record_bag --filter)')
     if SPEED_TOPIC not in topics:
-        print(f'warning: {bag.name} has no {SPEED_TOPIC}, so dead reckoning will not move between NDT '
-              'matches. Record with record_bag --wheel-speed.', file=sys.stderr)
+        print(f'warning: {bag.name} has no {SPEED_TOPIC}, so {args.odom_source} odometry will not move '
+              'between NDT matches. Record with record_bag --wheel-speed.', file=sys.stderr)
 
     try:
         origin = read_mapping_origin(gt_tum)
@@ -509,7 +513,7 @@ def main(argv=None):
     test_dir.mkdir(parents=True)
     inputs = {'bag': str(bag), 'pointcloud_map': str(pathlib.Path(pcd).resolve()),
               'mapping_ground_truth': str(pathlib.Path(gt_tum).resolve()), 'mapping_origin': origin,
-              'rate': args.rate}
+              'rate': args.rate, 'odom_source': args.odom_source}
     (test_dir / 'inputs.json').write_text(json.dumps(inputs, indent=2) + '\n')
 
     if args.foxglove and subprocess.run(['ros2', 'pkg', 'prefix', 'foxglove_bridge'],
