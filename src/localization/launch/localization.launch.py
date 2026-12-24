@@ -5,7 +5,9 @@ Starts:
     YAML, only when mounts_file is set. For bag replay leave it empty: the bag's
     own /tf_static already has the mounts, and publishing them twice would give
     those frames two parents.
-  - dead_reckoning_node: odom -> base_link from IMU yaw rate + wheel speed
+  - odom -> base_link (selected by odom_source, default 'ekf'):
+    - ekf: speed_to_twist_node + robot_localization ekf_node (config/ekf_odom.yaml)
+    - dead_reckoning: dead_reckoning_node (ML-39 baseline for comparison)
   - ndt_sim.launch.py: the map loader, Autoware NDT and the TF relay, which
     publishes map -> odom (ICD #12)
   - localization_node: republishes NDT's pose on /ap1/localization/pose (ICD #11)
@@ -42,6 +44,7 @@ from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
 BASE_FRAME = 'base_link'
+ODOM_SOURCES = ('ekf', 'dead_reckoning')
 
 
 def load_mounts(path):
@@ -111,6 +114,42 @@ def mount_publishers(context):
     ]
 
 
+def odom_nodes(context):
+    """Nodes that publish odom -> base_link: EKF by default, or dead_reckoning for comparison."""
+    source = LaunchConfiguration('odom_source').perform(context)
+    if source not in ODOM_SOURCES:
+        raise ValueError(f'odom_source must be one of {ODOM_SOURCES}, got {source!r}')
+
+    share = Path(get_package_share_directory('ap1_localization'))
+    sim_time = {'use_sim_time': ParameterValue(LaunchConfiguration('use_sim_time'), value_type=bool)}
+
+    if source == 'dead_reckoning':
+        return [
+            Node(
+                package='ap1_localization',
+                executable='dead_reckoning_node',
+                parameters=[sim_time],
+                output='screen',
+            ),
+        ]
+
+    return [
+        Node(
+            package='ap1_localization',
+            executable='speed_to_twist_node',
+            parameters=[sim_time],
+            output='screen',
+        ),
+        Node(
+            package='robot_localization',
+            executable='ekf_node',
+            name='ekf_filter_node',
+            parameters=[str(share / 'config' / 'ekf_odom.yaml'), sim_time],
+            output='screen',
+        ),
+    ]
+
+
 def generate_launch_description():
     share = Path(get_package_share_directory('ap1_localization'))
     sim_time = {'use_sim_time': ParameterValue(LaunchConfiguration('use_sim_time'), value_type=bool)}
@@ -124,13 +163,11 @@ def generate_launch_description():
         DeclareLaunchArgument('mapping_ground_truth',
                               description='ground_truth_trajectory.tum from the same mapping run'),
         DeclareLaunchArgument('use_sim_time', default_value='true'),
+        DeclareLaunchArgument(
+            'odom_source', default_value='ekf',
+            description='Odometry source for odom -> base_link: ekf (default) or dead_reckoning.'),
         OpaqueFunction(function=mount_publishers),
-        Node(
-            package='ap1_localization',
-            executable='dead_reckoning_node',
-            parameters=[sim_time],
-            output='screen',
-        ),
+        OpaqueFunction(function=odom_nodes),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(str(share / 'launch' / 'ndt_sim.launch.py')),
             launch_arguments={

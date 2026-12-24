@@ -58,6 +58,14 @@ ament_target_dependencies(dead_reckoning_node
   ap1_msgs
 )
 
+add_executable(speed_to_twist_node src/speed_to_twist_node.cpp)
+target_compile_features(speed_to_twist_node PRIVATE cxx_std_17)
+ament_target_dependencies(speed_to_twist_node
+  rclcpp
+  geometry_msgs
+  ap1_msgs
+)
+
 add_executable(ndt_tf_relay src/ndt_tf_relay.cpp)
 ament_target_dependencies(ndt_tf_relay
   rclcpp geometry_msgs nav_msgs sensor_msgs std_srvs tf2 tf2_ros tf2_geometry_msgs
@@ -78,7 +86,7 @@ ament_target_dependencies(fake_perception_objects
   ap1_msgs
 )
 
-install(TARGETS localization_node dead_reckoning_node ndt_tf_relay object_relay_node fake_perception_objects
+install(TARGETS localization_node dead_reckoning_node speed_to_twist_node ndt_tf_relay object_relay_node fake_perception_objects
   DESTINATION lib/${PROJECT_NAME}
 )
 
