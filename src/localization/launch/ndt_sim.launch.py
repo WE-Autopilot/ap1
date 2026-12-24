@@ -106,6 +106,18 @@ def _nodes(context):
             ],
             output='screen',
         ),
+        Node(
+            package='ap1_localization',
+            executable='ndt_health_node',
+            # ndt_params too, so it uses the same max_iterations as NDT.
+            parameters=[
+                LaunchConfiguration('ndt_params'),
+                sim_time,
+                {'nvtl_threshold': ParameterValue(
+                    LaunchConfiguration('nvtl_threshold'), value_type=float)},
+            ],
+            output='screen',
+        ),
     ]
 
 
@@ -122,6 +134,8 @@ def generate_launch_description():
                               description='Offset test: initial map -> odom error in x [m]'),
         DeclareLaunchArgument('initial_offset_y', default_value='0.0',
                               description='Offset test: initial map -> odom error in y [m]'),
+        DeclareLaunchArgument('nvtl_threshold', default_value='2.8',
+                              description='Health: lowest NVTL of a good scan'),
         DeclareLaunchArgument(
             'ndt_params', default_value=str(share / 'config' / 'ndt_scan_matcher.param.yaml')),
         IncludeLaunchDescription(

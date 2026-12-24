@@ -97,6 +97,7 @@ sleep 3
 setsid ros2 bag record -o "$out/rec" --use-sim-time \
   /localization/ndt/pose /localization/ndt/iteration_num /localization/ndt/transform_probability \
   /localization/ndt/nearest_voxel_transformation_likelihood /ground_truth/odometry \
+  /ap1/localization/health \
   > "$out/record.log" 2>&1 & rec=$!; pids+=($rec)
 sleep 3
 echo "Playing $bag${duration:+ for $duration s} (logs in $out)"

@@ -19,6 +19,8 @@ find_package(PCL REQUIRED)
 find_package(ap1_msgs REQUIRED)
 find_package(vision_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
+find_package(diagnostic_msgs REQUIRED)
+find_package(autoware_internal_debug_msgs REQUIRED)
 
 add_executable(localization_node
   src/localization_node.cpp
@@ -63,6 +65,12 @@ ament_target_dependencies(ndt_tf_relay
   rclcpp geometry_msgs nav_msgs sensor_msgs std_srvs tf2 tf2_ros tf2_geometry_msgs
 )
 
+# NDT status -> P&C (ICD #14)
+add_executable(ndt_health_node src/ndt_health_node.cpp)
+ament_target_dependencies(ndt_health_node
+  rclcpp diagnostic_msgs autoware_internal_debug_msgs
+)
+
 # Perception objects -> P&C (ICD #2 -> #10)
 add_executable(object_relay_node src/object_relay_node.cpp)
 ament_target_dependencies(object_relay_node
@@ -78,7 +86,7 @@ ament_target_dependencies(fake_perception_objects
   ap1_msgs
 )
 
-install(TARGETS localization_node dead_reckoning_node ndt_tf_relay object_relay_node fake_perception_objects
+install(TARGETS localization_node dead_reckoning_node ndt_tf_relay ndt_health_node object_relay_node fake_perception_objects
   DESTINATION lib/${PROJECT_NAME}
 )
 
