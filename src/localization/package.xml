@@ -21,6 +21,8 @@
   <depend>ap1_msgs</depend>
   <depend>vision_msgs</depend>
   <depend>std_srvs</depend>
+  <depend>diagnostic_msgs</depend>
+  <depend>autoware_internal_debug_msgs</depend>
 
   <!-- Python ROS 2 launch dependencies -->
   <exec_depend>launch</exec_depend>

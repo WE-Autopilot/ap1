@@ -106,12 +106,23 @@ def _nodes(context):
             ],
             output='screen',
         ),
+        Node(
+            package='ap1_localization',
+            executable='ndt_health_node',
+            # ndt_params too, so it uses the same max_iterations as NDT.
+            parameters=[
+                LaunchConfiguration('ndt_params'),
+                sim_time,
+                {'nvtl_threshold': ParameterValue(
+                    LaunchConfiguration('nvtl_threshold'), value_type=float)},
+            ],
+            output='screen',
+        ),
     ]
 
 
 def generate_launch_description():
     share = Path(get_package_share_directory('ap1_localization'))
-    matcher_share = Path(get_package_share_directory('autoware_ndt_scan_matcher'))
     return LaunchDescription([
         DeclareLaunchArgument('mapping_ground_truth', description='Mapping run TUM trajectory'),
         DeclareLaunchArgument('use_sim_time', default_value='true'),
@@ -123,8 +134,10 @@ def generate_launch_description():
                               description='Offset test: initial map -> odom error in x [m]'),
         DeclareLaunchArgument('initial_offset_y', default_value='0.0',
                               description='Offset test: initial map -> odom error in y [m]'),
+        DeclareLaunchArgument('nvtl_threshold', default_value='2.8',
+                              description='Health: lowest NVTL of a good scan'),
         DeclareLaunchArgument(
-            'ndt_params', default_value=str(matcher_share / 'config' / 'ndt_scan_matcher.param.yaml')),
+            'ndt_params', default_value=str(share / 'config' / 'ndt_scan_matcher.param.yaml')),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(str(share / 'launch' / 'map_loader.launch.py')),
         ),

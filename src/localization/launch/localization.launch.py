@@ -9,7 +9,8 @@ Starts:
     - ekf: speed_to_twist_node + robot_localization ekf_node (config/ekf_odom.yaml)
     - dead_reckoning: dead_reckoning_node (ML-39 baseline for comparison)
   - ndt_sim.launch.py: the map loader, Autoware NDT and the TF relay, which
-    publishes map -> odom (ICD #12)
+    publishes map -> odom (ICD #12), and ndt_health_node, which publishes NDT's
+    status on /ap1/localization/health (ICD #14)
   - localization_node: republishes NDT's pose on /ap1/localization/pose (ICD #11)
 
 Sprint 6 is simulation only: the relay seeds the first pose from CARLA ground

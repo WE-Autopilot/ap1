@@ -36,7 +36,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-# What the results bag keeps: output (ICD #11), ground truth, NDT in/out, TF, and NDT's
+# What the results bag keeps: output (ICD #11, #14), ground truth, NDT in/out, TF, and NDT's
 # debug topics (iterations, score, run time) wherever Autoware publishes them.
 # What the stack needs from the bag. Leaving out /ground_truth/tf matters: it is
 # carla_map -> base_link, and tools that read every TF topic (Foxglove) would then
@@ -50,7 +50,7 @@ PLAY_TOPICS = [
 ]
 
 RECORD_REGEX = (
-    r'^/(ap1/localization/pose'
+    r'^/(ap1/localization/(pose|health)'
     r'|ground_truth/odometry'
     r'|odometry/filtered'
     r'|localization/wheel_twist'
@@ -71,7 +71,8 @@ def generate_launch_description():
     )
     play = ExecuteProcess(
         cmd=['ros2', 'bag', 'play', LaunchConfiguration('bag'), '--clock', '200',
-             '--rate', LaunchConfiguration('rate'), '--topics', *PLAY_TOPICS],
+             '--rate', LaunchConfiguration('rate'),
+             '--playback-duration', LaunchConfiguration('duration'), '--topics', *PLAY_TOPICS],
         output='screen',
     )
 
@@ -83,6 +84,11 @@ def generate_launch_description():
         DeclareLaunchArgument('output', description='Results bag folder to create (must not exist)'),
         DeclareLaunchArgument('rate', default_value='1.0',
                               description='Playback rate. Keep 1.0 when measuring the pose rate.'),
+        DeclareLaunchArgument('duration', default_value='-1.0',
+                              description='Playback duration in seconds (-1 for the whole bag)'),
+        DeclareLaunchArgument('ndt_params', default_value=str(
+            share / 'config' / 'ndt_scan_matcher.param.yaml')),
+        DeclareLaunchArgument('initial_offset_x', default_value='0.0'),
         DeclareLaunchArgument('play_delay_s', default_value='25.0',
                               description='Wall time to wait for the map to load and NDT to activate'),
         DeclareLaunchArgument('settle_s', default_value='3.0',

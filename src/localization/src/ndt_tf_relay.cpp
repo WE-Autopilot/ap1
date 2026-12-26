@@ -25,6 +25,9 @@ namespace
 constexpr char map_frame[] = "map";
 constexpr char odom_frame[] = "odom";
 constexpr char base_frame[] = "base_link";
+// A lost NDT takes over 100 ms per scan. Keep only the newest scans, so it catches up
+// instead of matching old ones and reporting its pose seconds late.
+constexpr std::size_t max_queued_scans = 3;
 using PoseGuess = geometry_msgs::msg::PoseWithCovarianceStamped;
 using Match = geometry_msgs::msg::PoseStamped;
 using Scan = sensor_msgs::msg::PointCloud2;
@@ -91,9 +94,10 @@ public:
           return;
         }
         last_scan_stamp_ = stamp;
-        if (scans_.size() == 32) {
+        if (scans_.size() == max_queued_scans) {
           scans_.pop_front();
-          RCLCPP_WARN(get_logger(), "NDT input queue full; dropped oldest scan");
+          RCLCPP_WARN_THROTTLE(
+            get_logger(), *get_clock(), 2000, "NDT input queue full; dropped oldest scan");
         }
         scans_.push_back({msg, SteadyClock::now()});
       });
