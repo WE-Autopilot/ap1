@@ -159,3 +159,12 @@ def test_map_is_anchored_reads_run_log(tmp_path):
     assert not nbt.map_is_anchored(tmp_path)                       # mapped before #162
     (tmp_path / 'run.log').write_text('== LIO-SAM ==\n\n== Map origin -> base_link at t=0 ==\n')
     assert nbt.map_is_anchored(tmp_path)
+
+
+def test_parse_args_odom_source_defaults_to_ekf():
+    args = nbt.parse_args(['--bag', 'foo'])
+    assert args.odom_source == 'ekf'
+    args_dr = nbt.parse_args(['--bag', 'foo', '--odom-source', 'dead_reckoning'])
+    assert args_dr.odom_source == 'dead_reckoning'
+    with pytest.raises(SystemExit):
+        nbt.parse_args(['--bag', 'foo', '--odom-source', 'invalid'])

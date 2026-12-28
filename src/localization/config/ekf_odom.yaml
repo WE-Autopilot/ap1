@@ -1,0 +1,84 @@
+ekf_filter_node:
+  ros__parameters:
+    # Publish odom -> base_link at 100 Hz (>= 50 Hz ICD requirement, matching 100 Hz IMU).
+    frequency: 100.0
+    sensor_timeout: 0.1
+    two_d_mode: true
+    publish_tf: true
+    publish_acceleration: false
+    print_diagnostics: true
+    smooth_lagged_data: true
+    history_length: 1.0
+
+    # REP 105: EKF owns odom -> base_link; NDT owns map -> odom.
+    # NDT pose is intentionally not fused here so measurements are not double-counted.
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_link
+    world_frame: odom
+
+    # Wheel speed adapted from /ap1/actuation/speed (ap1_msgs/FloatStamped, ICD #22)
+    # into base_link with non-holonomic constraint vy = 0.
+    # State order: [x, y, z, roll, pitch, yaw, vx, vy, vz, vroll, vpitch, vyaw, ax, ay, az]
+    twist0: /localization/wheel_twist
+    twist0_config: [false, false, false,
+                    false, false, false,
+                    true,  true,  false,
+                    false, false, false,
+                    false, false, false]
+    twist0_queue_size: 10
+
+    # IMU yaw rate from /sensing/imu/data (frame imu_link; base_link -> imu_link on /tf_static).
+    imu0: /sensing/imu/data
+    imu0_config: [false, false, false,
+                  false, false, false,
+                  false, false, false,
+                  false, false, true,
+                  false, false, false]
+    imu0_queue_size: 20
+    imu0_differential: false
+    imu0_relative: false
+    imu0_remove_gravitational_acceleration: true
+
+    # 15x15 process noise covariance (all diagonal entries strictly positive).
+    # State order: [x, y, z, roll, pitch, yaw, vx, vy, vz, vroll, vpitch, vyaw, ax, ay, az]
+    # Position and yaw are integrated from velocities (whose covariance already propagates via F*P*F^T),
+    # so their diagonal terms stay small (unmodeled integration/discretization noise only).
+    process_noise_covariance: [
+      0.01, 0.0,  0.0,  0.0,  0.0,  0.0,    0.0,  0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+      0.0,  0.01, 0.0,  0.0,  0.0,  0.0,    0.0,  0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+      0.0,  0.0,  0.01, 0.0,  0.0,  0.0,    0.0,  0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+      0.0,  0.0,  0.0,  0.01, 0.0,  0.0,    0.0,  0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+      0.0,  0.0,  0.0,  0.0,  0.01, 0.0,    0.0,  0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+      0.0,  0.0,  0.0,  0.0,  0.0,  1.0e-4, 0.0,  0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+      0.0,  0.0,  0.0,  0.0,  0.0,  0.0,    0.5,  0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+      0.0,  0.0,  0.0,  0.0,  0.0,  0.0,    0.0,  0.025, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+      0.0,  0.0,  0.0,  0.0,  0.0,  0.0,    0.0,  0.0,   0.04, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+      0.0,  0.0,  0.0,  0.0,  0.0,  0.0,    0.0,  0.0,   0.0,  0.01, 0.0,  0.0,  0.0,  0.0,  0.0,
+      0.0,  0.0,  0.0,  0.0,  0.0,  0.0,    0.0,  0.0,   0.0,  0.0,  0.01, 0.0,  0.0,  0.0,  0.0,
+      0.0,  0.0,  0.0,  0.0,  0.0,  0.0,    0.0,  0.0,   0.0,  0.0,  0.0,  0.02, 0.0,  0.0,  0.0,
+      0.0,  0.0,  0.0,  0.0,  0.0,  0.0,    0.0,  0.0,   0.0,  0.0,  0.0,  0.0,  0.01, 0.0,  0.0,
+      0.0,  0.0,  0.0,  0.0,  0.0,  0.0,    0.0,  0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.01, 0.0,
+      0.0,  0.0,  0.0,  0.0,  0.0,  0.0,    0.0,  0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.015
+    ]
+
+    # 15x15 initial estimate covariance (all diagonal entries strictly positive).
+    # Pose starts tight at the odom origin; velocities start loose so the first
+    # measurement locks on immediately even if playback begins mid-drive.
+    initial_estimate_covariance: [
+      1.0e-9, 0.0,    0.0,    0.0,    0.0,    0.0,    0.0,  0.0,  0.0,    0.0,    0.0,    0.0,  0.0,    0.0,    0.0,
+      0.0,    1.0e-9, 0.0,    0.0,    0.0,    0.0,    0.0,  0.0,  0.0,    0.0,    0.0,    0.0,  0.0,    0.0,    0.0,
+      0.0,    0.0,    1.0e-9, 0.0,    0.0,    0.0,    0.0,  0.0,  0.0,    0.0,    0.0,    0.0,  0.0,    0.0,    0.0,
+      0.0,    0.0,    0.0,    1.0e-9, 0.0,    0.0,    0.0,  0.0,  0.0,    0.0,    0.0,    0.0,  0.0,    0.0,    0.0,
+      0.0,    0.0,    0.0,    0.0,    1.0e-9, 0.0,    0.0,  0.0,  0.0,    0.0,    0.0,    0.0,  0.0,    0.0,    0.0,
+      0.0,    0.0,    0.0,    0.0,    0.0,    1.0e-9, 0.0,  0.0,  0.0,    0.0,    0.0,    0.0,  0.0,    0.0,    0.0,
+      0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    1.0,  0.0,  0.0,    0.0,    0.0,    0.0,  0.0,    0.0,    0.0,
+      0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,  1.0,  0.0,    0.0,    0.0,    0.0,  0.0,    0.0,    0.0,
+      0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,  0.0,  1.0e-9, 0.0,    0.0,    0.0,  0.0,    0.0,    0.0,
+      0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,  0.0,  0.0,    1.0e-9, 0.0,    0.0,  0.0,    0.0,    0.0,
+      0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,  0.0,  0.0,    0.0,    1.0e-9, 0.0,  0.0,    0.0,    0.0,
+      0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,  0.0,  0.0,    0.0,    0.0,    1.0,  0.0,    0.0,    0.0,
+      0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,  0.0,  0.0,    0.0,    0.0,    0.0,  1.0e-9, 0.0,    0.0,
+      0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,  0.0,  0.0,    0.0,    0.0,    0.0,  0.0,    1.0e-9, 0.0,
+      0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,  0.0,  0.0,    0.0,    0.0,    0.0,  0.0,    0.0,    1.0e-9
+    ]
